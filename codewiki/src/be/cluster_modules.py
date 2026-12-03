@@ -458,6 +458,11 @@ def _ask_placement(
     return dict(placed)
 
 
+# The share of a clustering answer's component ids that may fail to resolve before the answer is refused: past it the
+# model ignored the integer-id format, under it the misses are dropped and their components placed by the left-out pass.
+MAX_UNRESOLVED_ID_SHARE = 0.05
+
+
 def place_left_out_components(
     module_tree: Dict[str, Any],
     leaf_nodes: List[str],
@@ -578,26 +583,33 @@ def cluster_modules(
         logger.error(f"Traceback: {traceback.format_exc()}")
         return {}
 
-    # Normalize component IDs using simple lookup (replaces 200+ lines of fuzzy matching
-    # and the duplicated inline ID validation that previously lived here).
-    #
-    # normalize_component_ids_by_lookup drops ids it cannot resolve and carries on,
-    # which is the right behaviour for the sub-module path but NOT here: a module
-    # left holding an empty component list still gets documented, producing a
-    # plausible-looking but empty page and a run that reports success. The inline
-    # validation this replaced aborted instead, and clustering keeps that contract
-    # by comparing the id count either side of normalization.
+    # Normalize component IDs using simple lookup. normalize_component_ids_by_lookup drops an id it cannot resolve.
+    # A few such ids are noise in an answer of thousands (openframe-oss-lib: 1 of 5,054), and every component they
+    # stood for is put back by place_left_out_components below. Aborting on them threw the whole answer away, and
+    # the synthetic fallback (5 files per module, 1,017 modules) then ran past the job's 6-hour limit. Clustering
+    # aborts only when the model plainly ignored the integer-id format (MAX_UNRESOLVED_ID_SHARE of the ids), and a
+    # module the dropped ids leave empty is removed, so no empty page is ever documented.
     ids_before = sum(len(m.get('components', [])) for m in module_tree.values())
     module_tree = normalize_component_ids_by_lookup(module_tree, id_to_fqdn)
     ids_after = sum(len(m.get('components', [])) for m in module_tree.values())
+    unresolved = ids_before - ids_after
 
-    if ids_after < ids_before:
-        logger.error(
-            f"\u274c Clustering aborted: {ids_before - ids_after} of {ids_before} component "
-            f"ID(s) could not be resolved to an FQDN (valid range 0-{len(id_to_fqdn) - 1}).\n"
-            f"   \u2514\u2500 The LLM ignored the integer-ID instruction; see the warnings above."
+    if unresolved > 0:
+        if ids_before == 0 or unresolved / ids_before > MAX_UNRESOLVED_ID_SHARE:
+            logger.error(
+                f"\u274c Clustering aborted: {unresolved} of {ids_before} component "
+                f"ID(s) could not be resolved to an FQDN (valid range 0-{len(id_to_fqdn) - 1}).\n"
+                f"   \u2514\u2500 The LLM ignored the integer-ID instruction; see the warnings above."
+            )
+            return {}
+        emptied = [name for name, info in module_tree.items() if not info.get('components')]
+        for name in emptied:
+            del module_tree[name]
+        logger.warning(
+            f"\u26a0\ufe0f  {unresolved} of {ids_before} component ID(s) could not be resolved and were dropped"
+            + (f"; {len(emptied)} module(s) left empty were removed" if emptied else "")
+            + "; the components they stood for are placed below."
         )
-        return {}
 
     # check if the module tree is valid
     if len(module_tree) <= 1:
