@@ -1,0 +1,11 @@
+flowchart TD
+    Input["File Path, Source Content, Repository Root"] --> Init["Initialize Analyzer State"]
+    Init --> Parse["Parse With Python AST"]
+    Parse --> Visit["Visit AST Nodes"]
+    Visit --> ClassVisit["Visit Class Definitions"]
+    Visit --> FunctionVisit["Visit Function Definitions"]
+    Visit --> CallVisit["Visit Call Expressions"]
+    ClassVisit --> Output["Nodes And Call Relationships"]
+    FunctionVisit --> Output
+    CallVisit --> Output
+    Parse --> ErrorHandling["Log Syntax Or Analysis Error"]

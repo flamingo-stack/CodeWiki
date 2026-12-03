@@ -1,0 +1,8 @@
+flowchart TD
+    Input["File Path And Content"] --> Parse["Language-Specific Parse"]
+    Parse --> Discover["Discover Declarations"]
+    Discover --> Filter["Apply Top-Level And Built-In Filters"]
+    Filter --> Extract["Extract Calls, Types, Imports, And Inheritance"]
+    Extract --> Build["Build Shared Analysis Models"]
+    Build --> Output["Return Nodes And Relationships"]
+    Parse --> Failure["Log Parse Failure"]

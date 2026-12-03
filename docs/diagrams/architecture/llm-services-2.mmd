@@ -1,0 +1,10 @@
+flowchart TD
+    ConfigInput["Config"] --> MainFactory["create_main_model"]
+    ConfigInput --> FallbackFactory["create_fallback_model"]
+    MainFactory --> MainBuilder["_create_agent_model main"]
+    FallbackFactory --> FallbackBuilder["_create_agent_model fallback"]
+    MainBuilder --> MainModel["Main Model"]
+    FallbackBuilder --> FallbackModel["Fallback Model"]
+    MainModel --> Chain["CountingFallbackModel"]
+    FallbackModel --> Chain
+    Chain --> Agent["Agent Request"]

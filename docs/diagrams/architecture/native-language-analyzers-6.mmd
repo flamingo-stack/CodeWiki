@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Caller as Analysis Caller
+    participant Entry as Convenience Function
+    participant Analyzer as Language Analyzer
+    participant Parser as Tree-sitter Parser
+    participant Models as Shared Graph Models
+    Caller->>Entry: Provide path, content, and repository root
+    Entry->>Analyzer: Construct analyzer
+    Analyzer->>Parser: Parse UTF-8 source content
+    Parser-->>Analyzer: Return syntax tree
+    Analyzer->>Analyzer: Extract component definitions
+    Analyzer->>Analyzer: Extract relationships
+    Analyzer->>Models: Create Node and CallRelationship records
+    Analyzer-->>Entry: Return nodes and relationships
+    Entry-->>Caller: Return analysis tuple

@@ -1,0 +1,8 @@
+flowchart LR
+    SourceFile["Python Source File"] --> Analyzer["Python AST Analyzer"]
+    Analyzer --> Nodes["Node Records"]
+    Analyzer --> Relationships["Call Relationship Records"]
+    Nodes --> Graph["Dependency Graph"]
+    Relationships --> Graph
+    Graph --> Clustering["Clustering And Dependency Analysis"]
+    Clustering --> Documentation["Documentation Generation"]

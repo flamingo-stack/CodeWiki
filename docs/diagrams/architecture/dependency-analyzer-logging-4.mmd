@@ -1,0 +1,8 @@
+flowchart TD
+    Source["Repository Source Files"] --> Analyzer["Language Analyzer"]
+    Analyzer --> Analysis["Analysis Service"]
+    Analysis --> Graph["Dependency Graph Builder"]
+    Analyzer -.-> Log["Dependency Analyzer Logging"]
+    Analysis -.-> Log
+    Graph -.-> Log
+    Log --> Terminal["Readable Terminal Diagnostics"]

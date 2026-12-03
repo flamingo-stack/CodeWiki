@@ -1,0 +1,10 @@
+flowchart LR
+    Client["Web Client"] --> Routes["Frontend Routes"]
+    Routes --> Submission["RepositorySubmission"]
+    Routes --> StatusResponse["JobStatusResponse"]
+    Routes --> Job["JobStatus"]
+    Background["Background Worker"] --> Job
+    CacheManager["Cache Manager"] --> CacheEntry["CacheEntry"]
+    Job --> StatusResponse
+    Job --> CacheEntry
+    StatusResponse --> Client

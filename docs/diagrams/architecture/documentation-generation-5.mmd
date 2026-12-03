@@ -1,0 +1,17 @@
+flowchart TD
+    Run["run()"] --> Analyzer["DependencyGraphBuilder"]
+    Analyzer --> Components["Component Map"]
+    Analyzer --> Leaves["Leaf Nodes"]
+    Components --> Clusterer["cluster_modules"]
+    Leaves --> Clusterer
+    Clusterer --> ModuleTree["module_tree.json"]
+    ModuleTree --> Order["Leaf-first processing order"]
+    Order --> LeafWork["AgentOrchestrator.process_module"]
+    LeafWork --> LeafDocs["Leaf Markdown pages"]
+    LeafDocs --> Structure["build_overview_structure"]
+    ModuleTree --> Structure
+    Structure --> Prompt["Formatted overview prompt"]
+    Prompt --> LLM["call_llm"]
+    LLM --> ParentDocs["Parent and repository pages"]
+    LeafDocs --> Metadata["create_documentation_metadata"]
+    ParentDocs --> Metadata

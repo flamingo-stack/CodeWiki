@@ -1,0 +1,14 @@
+flowchart TD
+    Start["Start run"] --> Build["Build dependency graph"]
+    Build --> LoadTree{"First module tree exists?"}
+    LoadTree -->|"Yes"| ReadTree["Load cached first module tree"]
+    LoadTree -->|"No"| Cluster["Cluster leaf nodes into modules"]
+    Cluster --> SaveFirst["Save first module tree"]
+    ReadTree --> EmptyCheck{"Tree empty with leaf nodes?"}
+    SaveFirst --> EmptyCheck
+    EmptyCheck -->|"Yes"| Synthetic["Create directory-based synthetic modules"]
+    EmptyCheck -->|"No"| SaveTree["Save active module tree"]
+    Synthetic --> SaveTree
+    SaveTree --> Generate["Generate module documentation"]
+    Generate --> Metadata["Create metadata.json"]
+    Metadata --> Finish["Complete run"]

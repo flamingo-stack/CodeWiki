@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller as Caller
+    participant Service as Llm Services
+    participant Config as Config
+    participant Client as OpenAI Client
+    participant Provider as LLM Provider
+    participant Tracker as Usage Tracker
+    Caller->>Service: call_llm(prompt, config, model, temperature)
+    Service->>Config: Resolve stage settings
+    Service->>Client: create_openai_client(config, model)
+    Service->>Provider: chat.completions.create(request)
+    Provider-->>Service: Completion response
+    Service->>Tracker: record_completion(model, response)
+    Service-->>Caller: Response content

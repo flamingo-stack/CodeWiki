@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller as Calling module
+    participant Manager as FileManager
+    participant OS as Operating system
+    participant Disk as Local file system
+    Caller->>Manager: ensure_directory(output directory)
+    Manager->>OS: os.makedirs(path, exist_ok=True)
+    OS->>Disk: Create missing directories
+    Caller->>Manager: save_json(data, filepath)
+    Manager->>OS: Open file in write mode
+    OS->>Disk: Replace or create file
+    Manager->>OS: Serialize JSON with four-space indentation
+    OS-->>Manager: Complete write
+    Manager-->>Caller: Return None

@@ -1,0 +1,12 @@
+flowchart LR
+    CliSettings["CLI settings"] --> Save["ConfigManager.save"]
+    Save --> Validate["Validate model configuration"]
+    Validate --> File["Write config.json"]
+    Validate --> Secure["Write provider keys"]
+    Secure --> Keyring["System keyring"]
+    File --> Load["ConfigManager.load"]
+    Keyring --> Load
+    Load --> Config["Configuration object"]
+    Config --> Ready{{"Complete configuration?"}}
+    Ready -->|"yes"| Generate["Allow generation"]
+    Ready -->|"no"| Setup["Require setup"]

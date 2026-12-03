@@ -1,0 +1,14 @@
+flowchart TD
+    Config["Runtime Configuration"] --> Generator["DocumentationGenerator"]
+    Generator --> Graph["DependencyGraphBuilder"]
+    Generator --> Cluster["Module Clustering"]
+    Generator --> Tree["Module Tree Files"]
+    Generator --> Orchestrator["AgentOrchestrator"]
+    Generator --> Overview["Overview Prompt Generation"]
+    Orchestrator --> Tools["Code Graph Tools"]
+    Orchestrator --> Pages["Leaf Module Pages"]
+    Overview --> ParentPages["Parent and Repository Overviews"]
+    Pages --> ParentPages
+    Generator --> Metadata["metadata.json"]
+    ParentPages --> Output["Hierarchical Documentation Output"]
+    Pages --> Output

@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> Initialized
+    Initialized --> Empty: No index file
+    Initialized --> Loaded: Valid index file
+    Initialized --> Recovered: Invalid index file
+    Recovered --> Empty: Backup attempted
+    Loaded --> Hit: Entry exists and is fresh
+    Loaded --> Miss: Entry absent
+    Loaded --> Expired: Entry is too old
+    Empty --> Populated: Add documentation entry
+    Miss --> Populated: Generate and add documentation
+    Expired --> Populated: Generate and add documentation
+    Hit --> Loaded: Persist access timestamp
+    Populated --> Loaded: Persist new index

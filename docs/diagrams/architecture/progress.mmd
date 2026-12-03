@@ -1,0 +1,7 @@
+flowchart TD
+    Workflow["CLI Workflow"] --> Tracker["ProgressTracker"]
+    Tracker --> Stage["Weighted Stage Progress"]
+    Workflow --> Modules["ModuleProgressBar"]
+    Modules --> Cache["Cached Or Generating Status"]
+    Stage --> Terminal["Click Terminal Output"]
+    Cache --> Terminal

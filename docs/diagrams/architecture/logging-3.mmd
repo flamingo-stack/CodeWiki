@@ -1,0 +1,7 @@
+flowchart TD
+    LoggerCreated["CLILogger Created"] --> StartTime["Capture start_time"]
+    StartTime --> ElapsedCall["Call elapsed_time()"]
+    ElapsedCall --> Difference["Current Time Minus start_time"]
+    Difference --> MinutesCheck{{"At Least One Minute?"}}
+    MinutesCheck -->|"No"| SecondsOnly["Return Whole Seconds"]
+    MinutesCheck -->|"Yes"| MinutesAndSeconds["Return Whole Minutes And Seconds"]

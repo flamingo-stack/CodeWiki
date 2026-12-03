@@ -1,0 +1,11 @@
+flowchart LR
+    Input["Caller Input"] --> Choice{{"Rendering Helper?"}}
+    Choice -->|"Generic template"| Generic["render_template"]
+    Choice -->|"Module tree"| Nav["render_navigation"]
+    Choice -->|"Job list"| List["render_job_list"]
+    Nav --> NavTemplate["Navigation Template String"]
+    List --> ListTemplate["Job List Template String"]
+    Generic --> Environment["Jinja2 Environment"]
+    NavTemplate --> Generic
+    ListTemplate --> Generic
+    Environment --> Output["HTML String"]

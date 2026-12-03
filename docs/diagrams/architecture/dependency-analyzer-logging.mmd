@@ -1,0 +1,10 @@
+flowchart TD
+    Application["CodeWiki Application"] --> Setup["Logging Setup Functions"]
+    Setup --> Root["Root Logger"]
+    Setup --> Module["Named Module Logger"]
+    Root --> Console["Console Handler"]
+    Module --> ConsoleModule["Module Console Handler"]
+    Console --> Formatter["ColoredFormatter"]
+    ConsoleModule --> Formatter
+    Formatter --> Colorama["Colorama Terminal Support"]
+    Formatter --> Stdout["Standard Output"]

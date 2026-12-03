@@ -1,0 +1,7 @@
+flowchart TD
+    AgentState["Agent's Tree Snapshot"] --> Lock["Acquire Event-Loop Tree Lock"]
+    Latest["Reload Latest module_tree.json"] --> Merge["Graft Current Module"]
+    AgentState --> Merge
+    Merge --> Save["Save Merged Tree"]
+    Save --> Release["Release Lock"]
+    Latest --> Merge

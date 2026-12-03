@@ -1,0 +1,7 @@
+flowchart LR
+    Backend["Backend modules"] --> FileManager["FileManager"]
+    WebApp["Web application modules"] --> FileManager
+    FileManager --> Directory["Directories"]
+    FileManager --> JsonFiles["JSON files"]
+    FileManager --> TextFiles["Text files"]
+    FileManager --> StandardLibrary["Python standard library"]

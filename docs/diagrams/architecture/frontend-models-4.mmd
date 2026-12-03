@@ -1,0 +1,9 @@
+flowchart TD
+    Request["Repository Request"] --> Hash["Calculate Repository URL Hash"]
+    Hash --> Lookup["Look Up Cache Entry"]
+    Lookup --> Decision{{"Cached Documentation Available?"}}
+    Decision -->|"Yes"| Access["Update Last Accessed"]
+    Access --> Docs["Serve Documentation"]
+    Decision -->|"No"| Generate["Generate Documentation"]
+    Generate --> Store["Create CacheEntry"]
+    Store --> Docs

@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Caller as Caller
+    participant AO as Agent Orchestrator
+    participant Model as Fallback Model Set
+    participant Tools as Agent Tools
+    participant FS as Documentation Files
+    Caller->>AO: process module
+    AO->>FS: Load module tree
+    AO->>Model: Run agent with request limit
+    Model->>Tools: Invoke code and editing tools
+    Tools->>FS: Read source and write documentation
+    alt Provider failure is transient
+        AO->>AO: Restore run state
+        AO->>Model: Retry after backoff
+    else Run succeeds
+        AO->>FS: Merge module tree changes
+    end
+    AO-->>Caller: Return updated tree

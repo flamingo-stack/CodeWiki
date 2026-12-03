@@ -1,0 +1,13 @@
+flowchart LR
+    Record["Log Record"] --> Level["Read Severity"]
+    Level --> LevelColor["Select Level Color"]
+    Record --> Time["Format Timestamp"]
+    Record --> Message["Read Message"]
+    Record --> Exception["Check Exception Info"]
+    LevelColor --> Compose["Compose Colored Log Line"]
+    Time --> Compose
+    Message --> Compose
+    Compose --> HasException{{"Exception Present?"}}
+    HasException -->|"Yes"| Traceback["Append Formatted Exception"]
+    HasException -->|"No"| Output["Return Formatted Text"]
+    Traceback --> Output

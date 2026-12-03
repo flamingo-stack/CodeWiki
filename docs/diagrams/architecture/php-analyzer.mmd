@@ -1,0 +1,10 @@
+flowchart TD
+    Input["PHP file path and source content"] --> Analyzer["TreeSitterPHPAnalyzer"]
+    Analyzer --> Parser["Tree-sitter PHP parser"]
+    Parser --> Ast["PHP abstract syntax tree"]
+    Ast --> Namespace["NamespaceResolver"]
+    Ast --> Nodes["Declaration nodes"]
+    Ast --> Relationships["Dependency relationships"]
+    Namespace --> Relationships
+    Nodes --> Graph["CodeWiki dependency graph"]
+    Relationships --> Graph

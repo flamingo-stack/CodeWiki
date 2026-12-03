@@ -1,0 +1,17 @@
+flowchart TD
+    Caller["Calling module"] --> Operation{{"Select operation"}}
+    Operation --> DirectoryOp["ensure_directory"]
+    Operation --> JsonWrite["save_json"]
+    Operation --> JsonRead["load_json"]
+    Operation --> TextWrite["save_text"]
+    Operation --> TextRead["load_text"]
+    DirectoryOp --> OS["Operating system"]
+    JsonWrite --> Encoder["JSON encoder"]
+    Encoder --> OS
+    JsonRead --> Exists{{"Path exists?"}}
+    Exists -->|"No"| Missing["Return None"]
+    Exists -->|"Yes"| Decoder["JSON decoder"]
+    Decoder --> Value["Return decoded value"]
+    TextWrite --> OS
+    TextRead --> OS
+    OS --> FileSystem["Local file system"]

@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Receive URL"] --> Parse["Parse URL"]
+    Parse --> Host{{"GitHub Host?"}}
+    Host -->|"No"| Invalid["Return False"]
+    Host -->|"Yes"| Segments["Split Repository Path"]
+    Segments --> Shape{{"At Least Owner And Repository?"}}
+    Shape -->|"No"| Invalid
+    Shape -->|"Yes"| Names{{"First Two Segments Nonempty?"}}
+    Names -->|"No"| Invalid
+    Names -->|"Yes"| Valid["Return True"]

@@ -1,0 +1,7 @@
+flowchart LR
+    SourceFiles["C and C++ Source Files"] --> CAnalyzer["TreeSitterCAnalyzer"]
+    SourceFiles --> CppAnalyzer["TreeSitterCppAnalyzer"]
+    CAnalyzer --> GraphRecords["Node and CallRelationship Records"]
+    CppAnalyzer --> GraphRecords
+    GraphRecords --> DependencyPipeline["Dependency Analysis Pipeline"]
+    DependencyPipeline --> DependencyGraph["Dependency Graph and Clusters"]

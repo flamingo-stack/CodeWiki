@@ -1,0 +1,7 @@
+flowchart LR
+    FrontendModules["Frontend Modules"] --> WebAppConfig["WebAppConfig"]
+    WebAppConfig --> PathLibrary["Python Path Library"]
+    WebAppConfig --> OperatingSystem["Operating System"]
+    WebAppConfig --> OutputFilesystem["Output Filesystem"]
+    FrontendModules --> QueuePolicy["Queue And Retention Defaults"]
+    FrontendModules --> ServerPolicy["Server And Git Defaults"]

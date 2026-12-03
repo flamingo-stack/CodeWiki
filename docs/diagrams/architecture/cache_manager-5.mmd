@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant Caller as Documentation Caller
+    participant Manager as Cache Manager
+    participant Config as WebAppConfig
+    participant Model as CacheEntry Model
+    participant Files as Shared File Manager
+    participant Disk as Cache Index File
+
+    Caller->>Manager: Construct manager
+    Manager->>Config: Read cache defaults when needed
+    Manager->>Disk: Check cache_index.json
+    Manager->>Files: Load JSON
+    Files-->>Manager: Serialized entries
+    Manager->>Model: Rebuild CacheEntry objects
+    Caller->>Manager: Get cached docs for repository URL
+    Manager->>Manager: Hash URL and check age
+    Manager->>Files: Save updated last_accessed
+    Files->>Disk: Write cache_index.json
+    Manager-->>Caller: Documentation path or cache miss

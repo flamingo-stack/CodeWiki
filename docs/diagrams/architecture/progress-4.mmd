@@ -1,0 +1,19 @@
+flowchart TD
+    Start["Start CLI Workflow"] --> CreateTracker["Create ProgressTracker"]
+    CreateTracker --> StartAnalysis["Start Dependency Analysis"]
+    StartAnalysis --> UpdateAnalysis["Update Stage Progress"]
+    UpdateAnalysis --> CompleteAnalysis["Complete Dependency Analysis"]
+    CompleteAnalysis --> StartClustering["Start Module Clustering"]
+    StartClustering --> CompleteClustering["Complete Module Clustering"]
+    CompleteClustering --> CreateBar["Create ModuleProgressBar"]
+    CreateBar --> ProcessModule["Process Next Module"]
+    ProcessModule --> UpdateBar["Update Module Progress"]
+    UpdateBar --> MoreModules{{"More Modules?"}}
+    MoreModules -->|"Yes"| ProcessModule
+    MoreModules -->|"No"| FinishBar["Finish ModuleProgressBar"]
+    FinishBar --> CompleteDocs["Complete Documentation Generation"]
+    CompleteDocs --> OptionalHtml{{"HTML Generation Enabled?"}}
+    OptionalHtml -->|"Yes"| Html["Run HTML Generation"]
+    OptionalHtml -->|"No"| Finalize["Run Finalization"]
+    Html --> Finalize
+    Finalize --> Done["Workflow Complete"]

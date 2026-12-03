@@ -1,0 +1,8 @@
+flowchart TD
+    Start["Request JSON state"] --> Check["Check path existence"]
+    Check -->|"Missing"| NoneResult["Return None"]
+    Check -->|"Present"| Open["Open file for reading"]
+    Open --> Decode["Decode JSON"]
+    Decode --> Success{{"Decode succeeds?"}}
+    Success -->|"Yes"| ReturnValue["Return decoded value"]
+    Success -->|"No"| Propagate["Propagate decoding or I/O error"]

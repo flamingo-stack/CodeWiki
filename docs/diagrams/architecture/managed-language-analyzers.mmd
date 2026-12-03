@@ -1,0 +1,8 @@
+flowchart TD
+    SourceFiles["C# and Java Source Files"] --> Dispatcher["Dependency Analyzer Dispatcher"]
+    Dispatcher --> CSharp["TreeSitterCSharpAnalyzer"]
+    Dispatcher --> Java["TreeSitterJavaAnalyzer"]
+    CSharp --> Facts["Nodes and Call Relationships"]
+    Java --> Facts
+    Facts --> CoreModels["Dependency Analyzer Core Models"]
+    CoreModels --> Resolution["Resolution and Clustering Stages"]

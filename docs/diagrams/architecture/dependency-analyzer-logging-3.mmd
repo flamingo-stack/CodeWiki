@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant Caller as Application Startup
+    participant Setup as Logging Setup
+    participant Logger as Logger Registry
+    participant Handler as Stream Handler
+    participant Formatter as Colored Formatter
+    participant Output as Standard Output
+    Caller->>Setup: Choose setup path and level
+    Setup->>Logger: Get root or named logger
+    Setup->>Logger: Clear configured handlers
+    Setup->>Handler: Create handler for stdout
+    Setup->>Formatter: Create formatter
+    Setup->>Handler: Attach formatter
+    Setup->>Logger: Attach handler and set level
+    Setup->>Logger: Disable propagation for named logger
+    Logger-->>Caller: Return configured logger when module-scoped
+    Caller->>Logger: Emit log record
+    Logger->>Handler: Pass record when enabled
+    Handler->>Formatter: Format record
+    Formatter->>Output: Write colored text

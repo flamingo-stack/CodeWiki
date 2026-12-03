@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Pipeline as "Generation Pipeline"
+    participant Loader as "Code Graph Loader"
+    participant Hub as "Flamingo Hub"
+    participant Agent as "Documentation Agent"
+    participant Editor as "Editor Tool"
+
+    Pipeline->>Loader: Load tool catalog once
+    Loader->>Hub: GET tools with repository identity
+    Hub-->>Loader: Tool names, descriptions, schemas
+    Loader-->>Pipeline: Cached local and hub tools
+    Pipeline->>Agent: Build agent with CodeWikiDeps
+    Agent->>Editor: View or edit workspace
+    Editor-->>Agent: Numbered content or edit result
+    Agent->>Hub: Invoke a discovered graph tool
+    Hub-->>Agent: Fenced data result or failure

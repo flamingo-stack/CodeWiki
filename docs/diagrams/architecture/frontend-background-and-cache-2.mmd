@@ -1,0 +1,18 @@
+flowchart TD
+    Submit["Submit Job"] --> Enqueue["Store Job And Enqueue Identifier"]
+    Enqueue --> Process["Worker Processes Job"]
+    Process --> Lookup["Look Up Cached Documentation"]
+    Lookup --> Cached{{"Fresh Cache Entry?"}}
+    Cached -->|"Yes"| CompleteCache["Mark Completed From Cache"]
+    Cached -->|"No"| Clone["Clone Repository"]
+    Clone --> Configure["Create Generation Configuration"]
+    Configure --> Generate["Run Documentation Generator"]
+    Generate --> SaveCache["Add Documentation To Cache"]
+    SaveCache --> Complete["Mark Job Completed"]
+    Clone --> Failure["Mark Job Failed"]
+    Configure --> Failure
+    Generate --> Failure
+    CompleteCache --> Persist["Persist Job Statuses"]
+    Complete --> Persist
+    Failure --> Cleanup["Remove Temporary Repository"]
+    Persist --> Cleanup

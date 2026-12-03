@@ -1,0 +1,8 @@
+flowchart LR
+    Workflow["CLI Workflow"] --> Logger["CLILogger"]
+    Workflow --> Tracker["ProgressTracker"]
+    Workflow --> Modules["ModuleProgressBar"]
+    Logger --> Click["Click Terminal Output"]
+    Tracker --> Click
+    Modules --> Click
+    Logger --> Noise["Third-Party Logger Levels"]

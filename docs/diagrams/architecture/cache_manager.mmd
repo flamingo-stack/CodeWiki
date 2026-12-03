@@ -1,0 +1,10 @@
+flowchart LR
+    Caller["Documentation Generation Caller"] --> Manager["Cache Manager"]
+    Manager --> Hash["SHA-256 Repository Key"]
+    Manager --> Index["In-Memory Cache Index"]
+    Manager --> Json["cache_index.json"]
+    Manager --> Docs["Generated Documentation Path"]
+    Manager --> Config["WebAppConfig Defaults"]
+    Manager --> Entry["CacheEntry Model"]
+    Json --> FileManager["Shared File Manager"]
+    FileManager --> Json

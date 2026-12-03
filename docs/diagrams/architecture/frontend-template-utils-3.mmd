@@ -1,0 +1,15 @@
+flowchart TD
+    Start["Receive Module Tree"] --> Empty{{"Tree Is Empty?"}}
+    Empty -->|"Yes"| EmptyOutput["Return Empty String"]
+    Empty -->|"No"| Sections["Iterate Sections"]
+    Sections --> Heading["Format Section Heading"]
+    Heading --> Overview{{"Has Components?"}}
+    Overview -->|"Yes"| OverviewLink["Add Overview Link"]
+    Overview -->|"No"| Children{{"Has Children?"}}
+    OverviewLink --> Children
+    Children -->|"Yes"| ChildLinks["Add Child Links"]
+    Children -->|"No"| NextSection["Continue Sections"]
+    ChildLinks --> NextSection
+    NextSection --> MoreSections{{"More Sections?"}}
+    MoreSections -->|"Yes"| Sections
+    MoreSections -->|"No"| Result["Return Navigation HTML"]

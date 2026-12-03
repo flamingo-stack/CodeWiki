@@ -1,0 +1,15 @@
+flowchart LR
+    Repository["Source repository"] --> Git["GitManager"]
+    Repository --> Generator["CLIDocumentationGenerator"]
+    ConfigFile["config.json"] --> ConfigManager["ConfigManager"]
+    Keyring["System keyring"] --> ConfigManager
+    ConfigManager --> Generator
+    Generator --> Graph["Dependency graph"]
+    Graph --> Tree["Module tree"]
+    Tree --> Docs["Markdown documentation"]
+    Docs --> Metadata["metadata.json"]
+    Tree --> Viewer["HTMLGenerator"]
+    Metadata --> Viewer
+    Viewer --> Index["index.html"]
+    Docs --> Git
+    Index --> Git

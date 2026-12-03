@@ -1,0 +1,14 @@
+flowchart TD
+    Start["Configuration Request"] --> Context{{"Execution Context?"}}
+    Context -->|"CLI arguments"| Args["from_args"]
+    Context -->|"Web job"| Web["from_web_job"]
+    Context -->|"Explicit values"| Cli["from_cli"]
+    Context -->|"Persisted CLI settings"| Manager["from_config_manager"]
+    Manager --> Cli
+    Args --> EnvCheck["Resolve Environment Values"]
+    Web --> EnvCheck
+    EnvCheck --> Object["Build Config"]
+    Cli --> Validate["Validate Required Values"]
+    Validate --> PathCheck["Validate Repository Path"]
+    PathCheck --> Object
+    Object --> Ready["Configuration Ready"]

@@ -1,0 +1,16 @@
+flowchart LR
+    Message["CLI Message"] --> Method{{"CLILogger Method"}}
+    Method -->|"debug()"| VerboseCheck{{"Verbose Enabled?"}}
+    VerboseCheck -->|"No"| Suppressed["No Output"]
+    VerboseCheck -->|"Yes"| DebugFormat["Timestamp, Cyan, Dim"]
+    Method -->|"info()"| PlainFormat["Plain Text"]
+    Method -->|"success()"| SuccessFormat["Check Mark, Green"]
+    Method -->|"warning()"| WarningFormat["Warning Symbol, Yellow"]
+    Method -->|"error()"| ErrorFormat["Cross, Red"]
+    Method -->|"step()"| StepFormat["Arrow Or Step Counter, Blue"]
+    DebugFormat --> Stdout["Standard Output"]
+    PlainFormat --> Stdout
+    SuccessFormat --> Stdout
+    WarningFormat --> Stdout
+    StepFormat --> Stdout
+    ErrorFormat --> Stderr["Standard Error"]

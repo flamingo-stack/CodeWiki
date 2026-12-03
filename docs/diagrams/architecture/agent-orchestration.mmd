@@ -1,0 +1,11 @@
+flowchart LR
+    Caller["CLI or Web Caller"] --> Orchestrator["AgentOrchestrator"]
+    Config["Config"] --> Orchestrator
+    Orchestrator --> Complexity["Complexity Decision"]
+    Complexity --> ComplexAgent["Complex Module Agent"]
+    Complexity --> LeafAgent["Leaf Module Agent"]
+    ComplexAgent --> Tools["Agent Tools"]
+    LeafAgent --> Tools
+    Tools --> Source["Repository Source"]
+    Tools --> Docs["Generated Documentation"]
+    Orchestrator --> Tree["module_tree.json"]

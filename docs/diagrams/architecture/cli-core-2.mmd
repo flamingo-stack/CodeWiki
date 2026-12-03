@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant User as "CLI user"
+    participant Gen as "CLIDocumentationGenerator"
+    participant Backend as "DocumentationGenerator"
+    participant Tracker as "ProgressTracker"
+    participant Output as "Output directory"
+    participant Viewer as "HTMLGenerator"
+
+    User->>Gen: Start generation
+    Gen->>Gen: Start DocumentationJob
+    Gen->>Backend: Build BackendConfig from CLI settings
+    Gen->>Tracker: Run dependency analysis stage
+    Backend->>Backend: Build dependency graph
+    Backend-->>Gen: Components and leaf nodes
+    Gen->>Tracker: Run module clustering stage
+    Backend->>Backend: Load or create module tree
+    Backend-->>Output: Save module tree JSON
+    Gen->>Tracker: Run documentation stage
+    Backend->>Backend: Generate module documentation
+    Backend-->>Output: Write Markdown and metadata
+    opt HTML requested
+        Gen->>Viewer: Generate static viewer
+        Viewer-->>Output: Write index.html
+    end
+    Gen->>Gen: Verify metadata and complete job
+    Gen-->>User: Return DocumentationJob

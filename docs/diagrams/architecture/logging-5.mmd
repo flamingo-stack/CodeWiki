@@ -1,0 +1,10 @@
+flowchart TD
+    Start["CLI Operation Starts"] --> Factory["Create Logger"]
+    Factory --> ConfigureNoise["Cap Selected Third Party Loggers"]
+    ConfigureNoise --> ReportStart["Report Info Or First Step"]
+    ReportStart --> Work["Run CLI Work"]
+    Work -->|"Diagnostic Detail"| Debug["Emit Debug If Verbose"]
+    Work -->|"Milestone"| Status["Emit Step, Success, Or Warning"]
+    Work -->|"Failure"| Failure["Emit Error To Standard Error"]
+    Work --> Complete["Report Elapsed Time If Needed"]
+    Complete --> Finish["CLI Operation Ends"]

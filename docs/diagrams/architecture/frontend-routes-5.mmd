@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant Browser
+    participant Routes as WebRoutes
+    participant Worker as BackgroundWorker
+    participant Cache as CacheManager
+    participant GitHub as GitHubRepoProcessor
+    participant Generator as DocumentationGenerator
+
+    Browser->>Routes: Submit repository URL and optional commit
+    Routes->>GitHub: Validate and extract repository identity
+    GitHub-->>Routes: Normalized repository information
+    Routes->>Worker: Check existing job
+    Routes->>Cache: Check cached documentation
+    alt Cached documentation exists
+        Cache-->>Routes: Documentation path
+        Routes->>Worker: Record completed cache-backed job
+        Routes-->>Browser: Render cache success
+    else No usable cache
+        Routes->>Worker: Add queued job
+        Worker->>Generator: Process repository asynchronously
+        Generator-->>Worker: Generated documentation path
+        Worker->>Cache: Store documentation path
+        Routes-->>Browser: Render queue success
+    end
+    Browser->>Routes: Request job status or documentation
+    Routes->>Worker: Read job state
+    Worker-->>Routes: Job status and documentation path
+    Routes-->>Browser: JSON status or rendered documentation

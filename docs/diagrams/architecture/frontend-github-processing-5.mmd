@@ -1,0 +1,9 @@
+flowchart LR
+    Submission["Repository Submission"] --> Route["Web Route"]
+    Route --> Validation["GitHub URL Validation"]
+    Validation --> Info["Repository Metadata"]
+    Info --> Clone["Repository Clone"]
+    Clone --> LocalRepo["Local Repository"]
+    LocalRepo --> Analysis["Dependency Analysis"]
+    Analysis --> Documentation["Documentation Generation"]
+    Clone --> Failure["Logged Failure"]

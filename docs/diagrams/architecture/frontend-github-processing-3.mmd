@@ -1,0 +1,13 @@
+flowchart TD
+    Request["Clone Request"] --> Parent["Create Target Parent"]
+    Parent --> Commit{{"Commit ID Provided?"}}
+    Commit -->|"No"| Shallow["Clone With Configured Depth"]
+    Shallow --> Success["Return True"]
+    Commit -->|"Yes"| Full["Clone Full Repository"]
+    Full --> CloneOk{{"Clone Succeeded?"}}
+    CloneOk -->|"No"| CloneFailure["Log Error And Return False"]
+    CloneOk -->|"Yes"| Checkout["Checkout Requested Commit"]
+    Checkout --> CheckoutOk{{"Checkout Succeeded?"}}
+    CheckoutOk -->|"Yes"| Success
+    CheckoutOk -->|"No"| Cleanup["Remove Target Directory"]
+    Cleanup --> CheckoutFailure["Log Error And Return False"]

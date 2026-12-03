@@ -1,0 +1,7 @@
+flowchart TD
+    Start["Directory Initialization Requested"] --> Collect["Collect Cache, Temp, And Output Paths"]
+    Collect --> Iterate["Process Each Directory"]
+    Iterate --> Create["Create Directory With Parent Creation"]
+    Create --> More{{"More Directories?"}}
+    More -->|"Yes"| Iterate
+    More -->|"No"| Ready["Filesystem Ready"]

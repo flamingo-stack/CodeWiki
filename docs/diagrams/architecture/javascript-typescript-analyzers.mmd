@@ -1,0 +1,8 @@
+flowchart LR
+    SourceFiles["JavaScript And TypeScript Source Files"] --> Dispatcher["Dependency Analyzer Dispatch"]
+    Dispatcher --> JSAnalyzer["TreeSitterJSAnalyzer"]
+    Dispatcher --> TSAnalyzer["TreeSitterTSAnalyzer"]
+    JSAnalyzer --> Results["Nodes And Call Relationships"]
+    TSAnalyzer --> Results
+    Results --> Graph["Dependency Graph Construction"]
+    Graph --> Downstream["Documentation And Analysis Consumers"]

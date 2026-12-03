@@ -1,0 +1,11 @@
+flowchart LR
+    UserSettings["Persistent CLI Settings"] --> AgentInstructions["Agent Instructions"]
+    UserSettings --> Configuration["Configuration"]
+    Configuration --> Validation["URL And Model Validation"]
+    Configuration --> BackendConfig["Backend Runtime Config"]
+    AgentInstructions --> BackendConfig
+    BackendConfig --> Generation["Documentation Generation"]
+    Generation --> DocumentationJob["Documentation Job"]
+    Generation --> JobStatistics["Job Statistics"]
+    DocumentationJob --> Serialization["JSON Serialization"]
+    Generation --> JobStatus["Job Status"]

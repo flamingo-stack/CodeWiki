@@ -1,0 +1,23 @@
+flowchart TD
+    Submit["Submit repository form"] --> Cleanup["Remove old completed and failed jobs"]
+    Cleanup --> NormalizeInput["Strip repository and commit values"]
+    NormalizeInput --> HasUrl{{"Repository URL present?"}}
+    HasUrl -->|"No"| InvalidMessage["Render missing URL error"]
+    HasUrl -->|"Yes"| ValidUrl{{"Valid GitHub URL?"}}
+    ValidUrl -->|"No"| InvalidMessage
+    ValidUrl -->|"Yes"| NormalizeUrl["Normalize repository URL"]
+    NormalizeUrl --> JobId["Derive job identifier"]
+    JobId --> Existing["Look up existing job"]
+    Existing --> Cooldown["Apply processing and retry rules"]
+    Cooldown --> ExistingDecision{{"Reusable job?"}}
+    ExistingDecision -->|"No"| ExistingMessage["Render duplicate or retry-cooldown error"]
+    ExistingDecision -->|"Yes"| Cache["Look up cached documentation"]
+    Cache --> CachedDecision{{"Valid cached files exist?"}}
+    CachedDecision -->|"Yes"| CachedJob["Create completed cache-backed job"]
+    CachedDecision -->|"No"| Queue["Create and enqueue queued job"]
+    Queue --> QueueMessage["Render queue success message"]
+    CachedJob --> CacheMessage["Render cache success message"]
+    InvalidMessage --> Response["Render web interface HTML"]
+    ExistingMessage --> Response
+    QueueMessage --> Response
+    CacheMessage --> Response

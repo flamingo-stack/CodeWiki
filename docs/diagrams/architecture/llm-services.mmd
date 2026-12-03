@@ -1,0 +1,12 @@
+flowchart LR
+    Config["Config"] --> Services["Llm Services"]
+    Orchestrator["Agent Orchestrator"] --> Services
+    Analysis["Analysis and Clustering"] --> Services
+    Services --> Pydantic["pydantic-ai Models"]
+    Services --> OpenAIClient["OpenAI Client"]
+    Pydantic --> Anthropic["Anthropic Messages API"]
+    Pydantic --> Responses["OpenAI Responses API"]
+    Pydantic --> Chat["OpenAI-Compatible Chat API"]
+    OpenAIClient --> Chat
+    Services --> Usage["Usage Tracker"]
+    Services --> Logs["Application Logs"]

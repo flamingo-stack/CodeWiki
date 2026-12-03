@@ -1,0 +1,10 @@
+flowchart TD
+    Input["File Path, Content, Repository Root"] --> Analyzer["Language-Specific Analyzer"]
+    Analyzer --> Grammar["Tree-sitter C or C++ Grammar"]
+    Grammar --> SyntaxTree["Syntax Tree"]
+    SyntaxTree --> NodePass["Recursive Node Extraction"]
+    SyntaxTree --> RelationshipPass["Recursive Relationship Extraction"]
+    NodePass --> Nodes["Analyzer Nodes"]
+    RelationshipPass --> Relationships["Analyzer Call Relationships"]
+    Nodes --> Result["Analysis Result"]
+    Relationships --> Result

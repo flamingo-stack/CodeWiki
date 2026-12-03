@@ -1,0 +1,9 @@
+flowchart TD
+    Request["Agent Request"] --> Counter["CountingFallbackModel.request"]
+    Counter --> Main["Main Agent Model"]
+    Main --> MainResult{{"Request succeeds?"}}
+    MainResult -->|"Yes"| ReturnMain["Return Main Result"]
+    MainResult -->|"No"| Fallback["Fallback Agent Model"]
+    Fallback --> FallbackResult{{"Fallback succeeds?"}}
+    FallbackResult -->|"Yes"| ReturnFallback["Return Fallback Result"]
+    FallbackResult -->|"No"| Error["Propagate Agent Failure"]

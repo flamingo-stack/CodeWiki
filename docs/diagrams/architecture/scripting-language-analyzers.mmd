@@ -1,0 +1,11 @@
+flowchart LR
+    Source["Source File"] --> Dispatch["Language Analyzer Dispatch"]
+    Dispatch --> JavaScript["JavaScript Analyzer"]
+    Dispatch --> TypeScript["TypeScript Analyzer"]
+    Dispatch --> PHP["PHP Analyzer"]
+    Dispatch --> Python["Python AST Analyzer"]
+    JavaScript --> Models["Node And CallRelationship"]
+    TypeScript --> Models
+    PHP --> Models
+    Python --> Models
+    Models --> Graph["Dependency Graph"]

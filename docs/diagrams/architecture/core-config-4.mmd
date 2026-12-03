@@ -1,0 +1,10 @@
+flowchart TD
+    Instructions["Agent Instructions"] --> Present{{"Configured?"}}
+    Present -->|"No"| Empty["Return Empty Prompt Addition"]
+    Present -->|"Yes"| DocType["Translate Documentation Type"]
+    DocType --> Focus["Add Focus Modules"]
+    Focus --> Custom{{"Custom Instructions?"}}
+    Custom -->|"No"| Join["Join Additions"]
+    Custom -->|"Yes"| Escape["Escape Format Braces"]
+    Escape --> Join
+    Join --> Prompt["Prompt Addition Text"]

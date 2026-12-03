@@ -1,0 +1,9 @@
+flowchart LR
+    Input["File Path, Content, Repository Root"] --> Analyzer["Language-Specific Analyzer"]
+    Analyzer --> Language["Tree-Sitter Language Grammar"]
+    Language --> SyntaxTree["Parsed Syntax Tree"]
+    SyntaxTree --> Extraction["Declaration and Relationship Extraction"]
+    Extraction --> NodeOutput["List of Node"]
+    Extraction --> RelationshipOutput["List of CallRelationship"]
+    NodeOutput --> Pipeline["Dependency Analysis Pipeline"]
+    RelationshipOutput --> Pipeline

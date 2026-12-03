@@ -1,0 +1,7 @@
+flowchart TD
+    Command["CLI Command"] --> Factory["create_logger"]
+    Factory --> Quiet["Quiet Third-Party Loggers"]
+    Factory --> Logger["CLILogger"]
+    Logger --> Click["Click Output"]
+    Click --> Standard["Standard Output"]
+    Click --> Error["Standard Error"]

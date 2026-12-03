@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Builder as "Graph Builder"
+    participant Parser as "Dependency Parser"
+    participant Service as "Analysis Service"
+    participant Hub as "Code Graph Hub"
+    participant Validator as "Graph Validation"
+    participant Consumer as "Documentation Consumer"
+
+    Builder->>Parser: Parse repository with file patterns
+    Parser->>Service: Analyze structure and call graph
+    Service-->>Parser: Functions and relationships
+    Parser-->>Builder: Local component nodes
+    Builder->>Hub: Load upstream components and imports
+    Hub-->>Builder: Upstream nodes or unavailable result
+    Builder->>Validator: Validate combined graph
+    Validator-->>Builder: Validated traversal graph
+    Builder-->>Consumer: Components and filtered leaves

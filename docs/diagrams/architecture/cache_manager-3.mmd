@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Request Cached Documentation"] --> Hash["Compute Repository Hash"]
+    Hash --> Found{"Entry Exists?"}
+    Found -->|"No"| Miss["Return None"]
+    Found -->|"Yes"| Age{"Entry Within Expiry?"}
+    Age -->|"Yes"| Touch["Update last_accessed"]
+    Touch --> Save["Persist Index"]
+    Save --> Hit["Return docs_path"]
+    Age -->|"No"| Remove["Remove Expired Entry"]
+    Remove --> Miss

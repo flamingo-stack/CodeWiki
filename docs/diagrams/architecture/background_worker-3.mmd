@@ -1,0 +1,23 @@
+flowchart TD
+    Start["Worker Loop"] --> HasJob{{"Queue Has Job?"}}
+    HasJob -->|"No"| Sleep["Sleep One Second"]
+    Sleep --> Start
+    HasJob -->|"Yes"| Lookup["Look Up Job Status"]
+    Lookup --> Valid{{"Job Exists?"}}
+    Valid -->|"No"| Start
+    Valid -->|"Yes"| Mark["Mark Processing and Set Progress"]
+    Mark --> CacheLookup["Check Documentation Cache"]
+    CacheLookup --> CacheValid{{"Cached Path Exists?"}}
+    CacheValid -->|"Yes"| CacheComplete["Mark Completed and Persist Status"]
+    CacheValid -->|"No"| RepoInfo["Extract Repository Information"]
+    CacheComplete --> Start
+    RepoInfo --> Clone["Clone Repository"]
+    Clone --> CloneOK{{"Clone Succeeds?"}}
+    CloneOK -->|"No"| Failure["Record Failure"]
+    CloneOK -->|"Yes"| BuildConfig["Build Web Job Configuration"]
+    BuildConfig --> Generate["Run Documentation Generator"]
+    Generate --> CacheResult["Add Documentation to Cache"]
+    CacheResult --> Success["Mark Completed and Persist Status"]
+    Success --> Cleanup["Remove Temporary Checkout"]
+    Failure --> Cleanup
+    Cleanup --> Start

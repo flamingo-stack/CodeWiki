@@ -1,0 +1,13 @@
+flowchart TD
+    Input["File Path, Content, Repository Path"] --> JSFacade["analyze_javascript_file_treesitter"]
+    Input --> TSFacade["analyze_typescript_file_treesitter"]
+    JSFacade --> JSParser["JavaScript Tree-sitter Parser"]
+    TSFacade --> TSParser["TypeScript Tree-sitter Parser"]
+    JSParser --> JSExtract["JavaScript Entity And Relationship Extraction"]
+    TSParser --> TSExtract["TypeScript Entity And Relationship Extraction"]
+    JSExtract --> NodeModel["Node Model"]
+    JSExtract --> RelationshipModel["CallRelationship Model"]
+    TSExtract --> NodeModel
+    TSExtract --> RelationshipModel
+    NodeModel --> Output["Analyzer Result Tuple"]
+    RelationshipModel --> Output

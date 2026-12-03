@@ -1,0 +1,8 @@
+flowchart TD
+    CSharpInput["C# Source Content"] --> CSharpParse["Parse with C# Grammar"]
+    CSharpParse --> CSharpDeclarations["Visit Declaration Nodes"]
+    CSharpDeclarations --> CSharpNodeMap["Build Local Declaration Map"]
+    CSharpNodeMap --> CSharpNodes["Emit C# Node Values"]
+    CSharpParse --> CSharpRelationships["Visit Relationship Nodes"]
+    CSharpRelationships --> CSharpFilter["Filter Built-In Types"]
+    CSharpFilter --> CSharpEdges["Emit C# CallRelationship Values"]
