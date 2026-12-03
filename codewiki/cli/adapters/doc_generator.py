@@ -379,6 +379,12 @@ class CLIDocumentationGenerator:
                 file_manager.save_json(module_tree, first_module_tree_path)
             # === END SYNTHETIC_MODULE_PATCH ===
 
+            # Every page within the source budget, whatever clustering answered (page_split.py). Saved to both trees:
+            # generation's order is read from the first one.
+            from codewiki.src.be.page_split import split_oversized_pages
+            if split_oversized_pages(module_tree, components):
+                file_manager.save_json(module_tree, first_module_tree_path)
+
             file_manager.save_json(module_tree, module_tree_path)
             self.job.module_count = len(module_tree)
 
