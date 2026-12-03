@@ -19,6 +19,7 @@ from codewiki.cli.utils.errors import APIError
 
 # Import backend modules
 from codewiki.src.be.documentation_generator import DocumentationGenerator
+from codewiki.src.be.doc_plan import ANALYSIS_CACHE_FILENAME
 from codewiki.src.config import Config as BackendConfig, set_cli_context
 
 
@@ -255,7 +256,18 @@ class CLIDocumentationGenerator:
 
             import time
             start_time = time.time()
-            components, leaf_nodes = doc_generator.graph_builder.build_dependency_graph()
+            # A plan saves the analysis it ran and the generation that follows it in the same run reads it back:
+            # analysing a repository took claude-skills about 30 minutes, paid twice once runs began with a plan.
+            from codewiki.src.be.doc_plan import plan_only, load_saved_analysis, save_analysis
+            analysis_path = os.path.join(str(self.output_dir.absolute()), ANALYSIS_CACHE_FILENAME)
+            saved = None if plan_only() else load_saved_analysis(analysis_path, self.repo_path)
+            if saved:
+                components, leaf_nodes = saved
+                print(f"   ├─ Reusing the plan's analysis ({len(components)} components)")
+            else:
+                components, leaf_nodes = doc_generator.graph_builder.build_dependency_graph()
+                if plan_only():
+                    save_analysis(analysis_path, self.repo_path, components, leaf_nodes)
             elapsed = time.time() - start_time
 
             self.job.statistics.total_files_analyzed = len(components)
