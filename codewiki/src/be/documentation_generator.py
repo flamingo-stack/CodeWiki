@@ -41,6 +41,19 @@ from codewiki.src.be.agent_orchestrator import AgentOrchestrator
 # How much of each child page an overview prompt is given: its opening, which says what the module is. Whole pages
 # made openframe-oss-lib's repository overview (187 top-level modules) about 560K tokens, past the main model's window.
 OVERVIEW_CHILD_PAGE_CHARS = int(os.environ.get("CODEWIKI_OVERVIEW_CHILD_PAGE_CHARS", "2000") or 2000)
+# What ALL of an overview's child pages may take together. A module with many children shares it, so an overview fits
+# the model however wide the tree is: openframe-oss-frontend's flat 1,787-module tree made its repository overview
+# 4.7M characters (1.04M tokens), past every model's window, after two and a half hours of pages.
+OVERVIEW_PAGES_CHARS = int(os.environ.get("CODEWIKI_OVERVIEW_PAGES_CHARS", "600000") or 600000)
+# No child page is cut shorter than this, which is still enough to say what the module is.
+MIN_OVERVIEW_CHILD_PAGE_CHARS = 300
+
+
+def overview_page_limit(children: int) -> int:
+    """How much of each child page an overview with `children` children is given: the per-page cap, or an equal share
+    of the overview's budget when the children are many."""
+    share = OVERVIEW_PAGES_CHARS // max(1, children)
+    return max(MIN_OVERVIEW_CHILD_PAGE_CHARS, min(OVERVIEW_CHILD_PAGE_CHARS, share))
 
 
 def page_opening(page: str, limit: int = OVERVIEW_CHILD_PAGE_CHARS) -> str:
@@ -184,6 +197,7 @@ class DocumentationGenerator:
         if "children" in module_info:
             module_info = module_info["children"]
 
+        limit = overview_page_limit(len(module_info))
         for child_name, child_info in module_info.items():
             # HIERARCHICAL OUTPUT: working_dir is already nested (e.g., docs/architecture/parent_module/)
             # Child files are in child subdirectories: docs/architecture/parent_module/child_name/child_name.md
@@ -194,7 +208,7 @@ class DocumentationGenerator:
             child_doc_path = os.path.join(working_dir, child_name, f"{child_name}.md")
 
             if os.path.exists(child_doc_path):
-                child_info["docs"] = page_opening(file_manager.load_text(child_doc_path))
+                child_info["docs"] = page_opening(file_manager.load_text(child_doc_path), limit)
             else:
                 logger.warning(f"Module docs not found at {child_doc_path}")
                 child_info["docs"] = ""

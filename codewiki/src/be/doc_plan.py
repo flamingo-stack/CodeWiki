@@ -57,11 +57,12 @@ def _overview_structure(module_tree: Dict[str, Any], module_path: List[str], pag
             info["is_target_for_overview_generation"] = True
     if "children" in info:
         info = info["children"]
-    from codewiki.src.be.documentation_generator import page_opening
+    from codewiki.src.be.documentation_generator import overview_page_limit, page_opening
     # Stand-in prose, not one repeated letter: a repeated letter tokenizes far more densely than a page.
     stand_in = ("The module handles requests, validates input and returns results to its callers. " * (page_chars // 80 + 1))[:page_chars]
+    limit = overview_page_limit(len(info))
     for child in info.values():
-        child["docs"] = page_opening(stand_in)
+        child["docs"] = page_opening(stand_in, limit)
     return tree
 
 

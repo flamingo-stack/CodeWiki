@@ -491,6 +491,104 @@ def place_left_out_components(
     return len(left_out)
 
 
+# Rounds a cut-off clustering answer is continued for: each round clusters only the components no module holds yet.
+MAX_CLUSTER_CONTINUATIONS = 6
+
+
+def parse_grouped_components(response: str) -> tuple[Optional[Dict[str, Any]], bool]:
+    """The modules of a clustering answer, and whether the answer was cut off.
+
+    A complete answer is one JSON object between <GROUPED_COMPONENTS> tags. An answer the output cap cut off (a
+    repository of 14,249 components: the ids alone outrun 32,000 output tokens) has no closing tag and no closing
+    brace; every module written out whole before the cut is kept, the one being written is dropped. None when the
+    answer holds no module at all.
+    """
+    import json
+    if "<GROUPED_COMPONENTS>" not in response:
+        return None, False
+    body = response.split("<GROUPED_COMPONENTS>", 1)[1]
+    cut = "</GROUPED_COMPONENTS>" not in body
+    body = body.split("</GROUPED_COMPONENTS>", 1)[0].strip()
+    if not cut:
+        try:
+            tree = json.loads(body)
+            return (tree if isinstance(tree, dict) else None), False
+        except json.JSONDecodeError:
+            pass  # read entry by entry below, like a cut answer
+    decoder = json.JSONDecoder()
+    tree: Dict[str, Any] = {}
+    pos = body.find("{")
+    if pos < 0:
+        return None, cut
+    pos += 1
+    while True:
+        while pos < len(body) and body[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(body) or body[pos] == "}":
+            break
+        try:
+            key, pos = decoder.raw_decode(body, pos)
+            while pos < len(body) and body[pos] in " \t\r\n":
+                pos += 1
+            if pos >= len(body) or body[pos] != ":":
+                break
+            pos += 1
+            while pos < len(body) and body[pos] in " \t\r\n":
+                pos += 1
+            value, pos = decoder.raw_decode(body, pos)
+        except (json.JSONDecodeError, ValueError):
+            cut = True
+            break
+        if isinstance(key, str) and isinstance(value, dict):
+            tree[key] = value
+    return (tree or None), cut
+
+
+def _cluster_answer(leaf_nodes: List[str], components: Dict[str, Node], config: Config,
+                    current_module_tree: dict, current_module_name: Optional[str],
+                    held_names: Optional[List[str]] = None) -> tuple[Dict[str, Any], bool]:
+    """ONE clustering call over `leaf_nodes`: its modules (component ids resolved to names) and whether it was cut off.
+    `held_names` are modules an earlier, cut-off answer already created: the prompt asks for new modules only."""
+    potential_core_components, _with_code, id_to_fqdn, _descriptions = format_potential_core_components(leaf_nodes, components)
+    prompt = format_cluster_prompt(potential_core_components, current_module_tree, current_module_name)
+    if held_names:
+        prompt += (
+            "\n\nThese modules already exist and hold the repository's other components: "
+            + ", ".join(held_names)
+            + ". Group the components listed above into NEW modules with names not in that list."
+        )
+    logger.info(f"🤖 Calling clustering LLM ({len(leaf_nodes)} components, model {config.cluster_model})")
+    response = call_llm(prompt, config, model=config.cluster_model)
+    logger.info(f"   ✅ Clustering LLM response received ({len(response)} chars)")
+    tree, cut = parse_grouped_components(response)
+    if tree is None:
+        logger.error(f"Invalid LLM response format - no module in the answer: {response[:200]}...")
+        return {}, cut
+    ids_before = sum(len(m.get('components', [])) for m in tree.values() if isinstance(m, dict))
+    tree = normalize_component_ids_by_lookup(tree, id_to_fqdn)
+    ids_after = sum(len(m.get('components', [])) for m in tree.values())
+    unresolved = ids_before - ids_after
+    if unresolved > 0:
+        if ids_before == 0 or unresolved / ids_before > MAX_UNRESOLVED_ID_SHARE:
+            logger.error(
+                f"\u274c Clustering aborted: {unresolved} of {ids_before} component "
+                f"ID(s) could not be resolved to an FQDN (valid range 0-{len(id_to_fqdn) - 1}).\n"
+                f"   \u2514\u2500 The LLM ignored the integer-ID instruction; see the warnings above."
+            )
+            return {}, cut
+        emptied = [name for name, info in tree.items() if not info.get('components')]
+        for name in emptied:
+            del tree[name]
+        logger.warning(
+            f"\u26a0\ufe0f  {unresolved} of {ids_before} component ID(s) could not be resolved and were dropped"
+            + (f"; {len(emptied)} module(s) left empty were removed" if emptied else "")
+            + "; the components they stood for are placed below."
+        )
+    if cut:
+        logger.warning(f"⚠️  The clustering answer was cut off; kept the {len(tree)} module(s) written out whole")
+    return tree, cut
+
+
 def cluster_modules(
     leaf_nodes: List[str],
     components: Dict[str, Node],
@@ -543,73 +641,31 @@ def cluster_modules(
     logger.info(f"   └─ ✅ Proceeding with clustering - components exceed threshold")
     logger.info("")
 
-    prompt = format_cluster_prompt(potential_core_components, current_module_tree, current_module_name)
-    logger.info(f"🤖 Calling clustering LLM")
-    logger.info(f"   ├─ Model: {config.cluster_model}")
-    logger.info(f"   ├─ Prompt uses ID-based component references")
-    logger.info(f"   └─ LLM will return integer IDs (0-{len(id_to_fqdn)-1})")
-    logger.info("")
-
-    response = call_llm(prompt, config, model=config.cluster_model)
-
-    logger.info(f"   ✅ Clustering LLM response received")
-    logger.info(f"   ├─ Response length: {len(response)} chars")
-    logger.info(f"   └─ Preview: {response[:150]}...")
-    logger.info("")
-
-    # Parse the response
-    import json
-    try:
-        if "<GROUPED_COMPONENTS>" not in response or "</GROUPED_COMPONENTS>" not in response:
-            logger.error(f"Invalid LLM response format - missing component tags: {response[:200]}...")
-            return {}
-
-        response_content = response.split("<GROUPED_COMPONENTS>")[1].split("</GROUPED_COMPONENTS>")[0]
-
-        # Parse JSON safely (no code execution)
-        try:
-            module_tree = json.loads(response_content)
-        except json.JSONDecodeError as e:
-            logger.error(f"❌ Invalid JSON in LLM response: {e}")
-            logger.error(f"Response excerpt: {response_content[:500]}...")
-            return {}
-
-        if not isinstance(module_tree, dict):
-            logger.error(f"Invalid module tree format - expected dict, got {type(module_tree)}")
-            return {}
-
-    except Exception as e:
-        logger.error(f"Failed to parse LLM response: {e}. Response: {response[:200]}...")
-        logger.error(f"Traceback: {traceback.format_exc()}")
-        return {}
-
-    # Normalize component IDs using simple lookup. normalize_component_ids_by_lookup drops an id it cannot resolve.
-    # A few such ids are noise in an answer of thousands (openframe-oss-lib: 1 of 5,054), and every component they
-    # stood for is put back by place_left_out_components below. Aborting on them threw the whole answer away, and
-    # the synthetic fallback (5 files per module, 1,017 modules) then ran past the job's 6-hour limit. Clustering
-    # aborts only when the model plainly ignored the integer-id format (MAX_UNRESOLVED_ID_SHARE of the ids), and a
-    # module the dropped ids leave empty is removed, so no empty page is ever documented.
-    ids_before = sum(len(m.get('components', [])) for m in module_tree.values())
-    module_tree = normalize_component_ids_by_lookup(module_tree, id_to_fqdn)
-    ids_after = sum(len(m.get('components', [])) for m in module_tree.values())
-    unresolved = ids_before - ids_after
-
-    if unresolved > 0:
-        if ids_before == 0 or unresolved / ids_before > MAX_UNRESOLVED_ID_SHARE:
-            logger.error(
-                f"\u274c Clustering aborted: {unresolved} of {ids_before} component "
-                f"ID(s) could not be resolved to an FQDN (valid range 0-{len(id_to_fqdn) - 1}).\n"
-                f"   \u2514\u2500 The LLM ignored the integer-ID instruction; see the warnings above."
-            )
-            return {}
-        emptied = [name for name, info in module_tree.items() if not info.get('components')]
-        for name in emptied:
-            del module_tree[name]
-        logger.warning(
-            f"\u26a0\ufe0f  {unresolved} of {ids_before} component ID(s) could not be resolved and were dropped"
-            + (f"; {len(emptied)} module(s) left empty were removed" if emptied else "")
-            + "; the components they stood for are placed below."
-        )
+    module_tree, cut = _cluster_answer(leaf_nodes, components, config, current_module_tree, current_module_name)
+    # A cut-off answer is continued, never thrown away: the components no module holds yet are clustered again, into
+    # new modules, until every one is held or a round adds nothing. A cut answer used to empty the tree, and the
+    # synthetic fallback (5 files per module, 1,787 modules side by side) then made every page's context and the
+    # repository overview too large for any model (openframe-oss-frontend, 2026-12-03).
+    rounds = 0
+    while cut and module_tree and rounds < MAX_CLUSTER_CONTINUATIONS:
+        rounds += 1
+        held = {fqdn for info in module_tree.values() for fqdn in info.get('components', [])}
+        rest = [fqdn for fqdn in dict.fromkeys(leaf_nodes) if fqdn in components and fqdn not in held]
+        if not rest:
+            break
+        logger.info(f"🔁 Continuing clustering (round {rounds}): {len(rest)} of {len(leaf_nodes)} components are in no module yet")
+        more, cut = _cluster_answer(rest, components, config, current_module_tree, current_module_name, held_names=list(module_tree))
+        added = 0
+        for name, info in more.items():
+            unique = name
+            n = 2
+            while unique in module_tree:
+                unique = f"{name}_{n}"
+                n += 1
+            module_tree[unique] = info
+            added += 1
+        if not added:
+            break
 
     # check if the module tree is valid
     if len(module_tree) <= 1:
