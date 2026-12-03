@@ -12,6 +12,7 @@ from codewiki.src.be.dependency_analyzer.ast_parser import DependencyParser
 from codewiki.src.be.dependency_analyzer.topo_sort import build_graph_from_components, get_leaf_nodes
 from codewiki.src.be.dependency_analyzer.validation import validate_graph_completeness
 from codewiki.src.be.dependency_analyzer.upstream_components import load_upstream_components
+from codewiki.src.be.dependency_analyzer.analysis.repo_analyzer import RepoAnalyzer
 from codewiki.src.utils import file_manager
 
 import logging
@@ -75,6 +76,21 @@ class DependencyGraphBuilder:
         # The code this repository builds on (the artifacts it consumes from other repositories), from the hub's
         # code graph: documented with the repository, as it is assembled at run time.
         upstream = load_upstream_components(components)
+        # The same exclusions as this repository's own files (tests, generated code, the paths its settings leave
+        # out): openframe-oss-lib's 3,635 generated icon components reached openframe-oss-frontend's documentation
+        # this way, although oss-lib's own documentation leaves them out.
+        if upstream:
+            matcher = RepoAnalyzer(include_patterns=None, exclude_patterns=exclude_patterns or [])
+            kept = {
+                fqdn: node for fqdn, node in upstream.items()
+                if not matcher._should_exclude_path(
+                    str(getattr(node, 'relative_path', '') or fqdn.split('::')[0]).replace('\\', '/'),
+                    os.path.basename(str(getattr(node, 'relative_path', '') or '')),
+                )
+            }
+            if len(kept) < len(upstream):
+                logger.info(f"   └─ Left out {len(upstream) - len(kept)} upstream component(s) the exclude patterns name")
+            upstream = kept
         components.update(upstream)
         if upstream:
             logger.info(f"   └─ With the code it builds on: {len(components)} components")
