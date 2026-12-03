@@ -1,3 +1,4 @@
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://shdrojejslhgnojzkzak.supabase.co/storage/v1/object/public/public/doc-orchestrator/logos/1771371901777-lc3cse-logo-openframe-full-dark-bg.png">
@@ -12,148 +13,161 @@
 
 # CodeWiki
 
-CodeWiki is an **AI-assisted documentation generator** for software repositories. It analyzes source code across multiple programming languages, builds a dependency graph of code components, clusters those components into logical modules, and uses LLM-backed agents to produce hierarchical, Markdown-based documentation automatically — no hand-written architecture docs that go stale.
+CodeWiki is a Python-based repository analysis and documentation-generation system. It accepts a local repository path or a GitHub repository URL, analyzes the codebase's structure and dependencies, builds a language-independent component graph, and uses configurable AI agents to generate hierarchical Markdown documentation automatically.
 
-CodeWiki is part of the [Flamingo](https://flamingo.run) open-source ecosystem, the same organization behind [OpenFrame](https://openframe.ai), the unified AI-driven MSP platform.
+CodeWiki parses source code with Python's `ast` module and Tree-sitter grammars, builds a dependency graph of components and call relationships, clusters that graph into a documentation hierarchy, and hands each module to an AI agent (built on `pydantic-ai`) that writes the corresponding Markdown page. Agents can call tools that read source files, edit the documentation workspace, generate sub-module pages, and optionally query a remote code-intelligence hub for cross-repository context.
+
+CodeWiki currently has no recorded upstream dependencies on, or downstream consumers from, other repositories in the organization's tracked ecosystem graph — it operates as a standalone Python tool and service.
 
 ## Features
 
-- **Multi-language dependency analysis** — Language analyzers cover Python, JavaScript, TypeScript, Java, C, C++, C#, and PHP source files, extracting components (classes, functions, modules) and their relationships.
-- **Automatic module clustering** — An LLM-driven clustering step groups low-level code components (leaf nodes) into logical, named modules instead of documenting every file in isolation.
-- **Hierarchical Markdown generation** — Documentation is produced bottom-up: leaf modules first, then parent overviews that summarize their children, ending in a top-level repository overview.
-- **Two ways to run it** — A terminal-based CLI (`codewiki`) for local, git-integrated workflows, and a FastAPI web application for submitting a GitHub URL through a browser and tracking generation jobs.
-- **Static HTML viewer** — The CLI can render a self-contained `index.html` suitable for publishing on GitHub Pages.
-- **Git-native publishing** — The CLI can create a dedicated documentation branch, commit the generated docs, and construct a GitHub pull-request URL.
-- **Caching** — The web application caches completed documentation runs by repository URL so repeat visits are served instantly.
-- **Configurable LLM providers** — Separate model/API-key/base-URL configuration for three pipeline stages: clustering, main generation, and fallback.
+- **Multi-language dependency analysis** — analyzers for Python, JavaScript, TypeScript, Java, C, C++, C#, and PHP, so polyglot repositories can be documented from one tool.
+- **Language-independent component graph** — files, functions, and components are normalized into a single graph so documentation reflects real call and dependency relationships, not just folder structure.
+- **Hierarchical module clustering** — related components are grouped into leaf modules, parent modules, and a repository-level overview, producing a navigable documentation tree.
+- **AI agent orchestration with retries and fallback models** — documentation agents are chosen by module complexity, run with request limits, and retried only on transient provider failures (connection errors, rate limits, timeouts).
+- **CLI and web interfaces** — use the `codewiki` CLI for local, scriptable generation, or the FastAPI-based web app for browser-driven submissions with job tracking and caching.
+- **Git integration** — the CLI can create a timestamped documentation branch, commit generated output, and derive a GitHub compare URL.
+- **Static HTML viewer** — the CLI can produce a self-contained `index.html` viewer embedding the module tree and metadata, suitable for local viewing or GitHub Pages.
+- **Mermaid diagram validation** — generated Markdown containing Mermaid diagrams is validated during editing, with a bounded retry loop to catch malformed diagrams.
+- **Idempotent regeneration** — existing overview and module files are detected so re-running generation skips already-produced pages instead of repeating work.
 
-## Technology Stack
+## Architecture Overview
 
-- **Language / Runtime**: Python 3.12
-- **Web application**: FastAPI, Jinja2 templating
-- **CLI framework**: Click
-- **Source parsing**: Python AST + Tree-sitter (JavaScript, TypeScript, Java, C, C++, C#, PHP)
-- **LLM integration**: Configurable per-stage providers (cluster / main / fallback) against OpenAI-compatible, Anthropic, or self-hosted LiteLLM proxy endpoints
-- **Secrets storage**: OS-native keyring (macOS Keychain, Windows Credential Manager, Linux Secret Service)
-- **Containerization**: Docker & Docker Compose
-
-## Architecture
+CodeWiki's generation flow moves from repository intake through dependency analysis, module clustering, AI-agent documentation generation, and output delivery.
 
 ```mermaid
 flowchart TD
-    User["Developer or Documentation User"] --> Entry["CLI or Web Application"]
+    User["CLI User or Web Browser"] --> Entry["CLI and Web Routes"]
+    Entry --> Config["Core Configuration"]
+    Entry --> GitHub["GitHub Repository Processing"]
+    Entry --> Worker["Background Worker"]
+    Entry --> Generator["CLI Documentation Generator"]
 
-    Entry --> CliCore["CLI Core"]
-    Entry --> FrontendCore["Frontend Core"]
+    GitHub --> Repository["Local Repository Checkout"]
+    Worker --> Repository
+    Generator --> Repository
 
-    CliCore --> ConfigCore["Config Core"]
-    FrontendCore --> ConfigCore
+    Repository --> Analysis["Analysis Service"]
+    Analysis --> Structure["Repository Structure Analysis"]
+    Analysis --> CallGraph["Call Graph Analysis"]
+    Structure --> Graph["Dependency Graph"]
+    CallGraph --> Graph
+    Graph --> Clustering["Module Clustering and Tree Construction"]
 
-    CliCore --> BackendCore["Backend Core"]
-    FrontendCore --> BackendCore
+    Clustering --> Docs["Documentation Generation"]
+    Docs --> Orchestrator["Agent Orchestration"]
+    Orchestrator --> Tools["Agent Tools"]
+    Orchestrator --> LLM["LLM Services"]
+    Tools --> Workspace["Documentation Workspace"]
+    LLM --> Workspace
 
-    ConfigCore --> BackendCore
-
-    BackendCore --> Analysis["Dependency Analysis"]
-    Analysis --> Graph["Repository Components and Dependency Graph"]
-    Graph --> Clustering["Module Clustering"]
-    Clustering --> Agents["Agent Orchestration and Editing Tools"]
-    Agents --> Markdown["Hierarchical Markdown Documentation"]
-
-    CliCore --> Html["Static HTML Viewer"]
-    CliCore --> GitOps["Git Branch and Commit Operations"]
-
-    Markdown --> Html
-    FrontendCore --> Cache["Job Status and Documentation Cache"]
-    Markdown --> Cache
+    Workspace --> Output["Hierarchical Markdown Output"]
+    Output --> Cache["Documentation Cache"]
+    Output --> Viewer["HTML Viewer and Web Responses"]
+    Output --> Git["Git Branches and Commits"]
 ```
 
-| Module | Location | Responsibility |
-|---|---|---|
-| CLI Core | `codewiki/cli` | Terminal workflow: persistent configuration, generation pipeline, HTML output, Git operations |
-| Backend Core | `codewiki/src/be` | Repository analysis, dependency graph construction, module clustering, LLM-driven Markdown generation |
-| Frontend Core | `codewiki/src/fe` | FastAPI web app: repository submission, background job processing, caching, documentation serving |
-| Config Core | `codewiki/src/config.py` | Shared `Config` dataclass consumed by every entry point |
+Core modules include:
+
+- **CLI Core** (`codewiki/cli`) — coordinates command-line generation, configuration persistence, Git operations, and static HTML viewer creation.
+- **CLI Models** (`codewiki/cli/models`) — typed data contracts for configuration and documentation jobs.
+- **CLI Utils** (`codewiki/cli/utils`) — terminal logging and progress reporting.
+- **Core Configuration** (`codewiki/src/config.py`) — the validated `Config` object shared across CLI, web, analysis, orchestration, and generation workflows.
+- **Dependency Analysis** (`codewiki/src/be/dependency_analyzer`) — repository inspection, language-specific parsing, and dependency-graph construction.
+- **Agent Orchestration** (`codewiki/src/be/agent_orchestrator.py`) — selects and runs documentation agents per module, with retries and usage limits.
+- **Agent Tools** (`codewiki/src/be/agent_tools`) — repository inspection, documentation editing, and optional code-graph integration used by agents.
+- **Documentation Generation** (`codewiki/src/be/documentation_generator.py`) — orchestrates graph loading, module ordering, and hierarchical Markdown output.
+- **LLM Services** (`codewiki/src/be/llm_services.py`) — builds provider clients and agent models for Anthropic and OpenAI-compatible protocols.
+- **Frontend Routes and Models** (`codewiki/src/fe`) — the web API boundary, job status, caching, and documentation viewing for the web application.
+
+## Technology Stack
+
+- **Language/runtime:** Python 3.12+ (see `pyproject.toml`)
+- **CLI framework:** `click`, with a `codewiki` console-script entry point
+- **Parsing:** Python `ast` plus Tree-sitter grammars for JavaScript, TypeScript, Java, C, C++, C#, and PHP
+- **AI agents:** `pydantic-ai`, with provider access through `litellm`, `openai`, and `anthropic` clients
+- **Web application:** `fastapi`, `starlette`, `uvicorn`, with Jinja2 template rendering
+- **Git integration:** `GitPython`
+- **Credential storage:** `keyring` (macOS Keychain, Windows Credential Manager, or Linux Secret Service)
+- **Diagram validation:** `mermaid-parser-py` and `mermaid-py` (requires Node.js `>=14.0.0`)
+- **Graph utilities:** `networkx`
+- **Containerization:** Docker and Docker Compose (`docker/Dockerfile`, `docker/docker-compose.yml`), based on `python:3.12-slim`
 
 ## Quick Start
 
-### Option A — Run the CLI locally
+CodeWiki can be installed as a CLI, run from a local Python checkout, or run via Docker Compose.
+
+### Option 1: CLI Install
 
 ```bash
-# 1. Clone the repository
+# From the root of the repository you want to document, install CodeWiki
+pip install -e /path/to/CodeWiki
+
+# Verify installation
+codewiki version
+```
+
+Configure your model providers — CodeWiki needs a cluster model, a main model, and a fallback model:
+
+```bash
+codewiki config set \
+  --cluster-api-key <your-cluster-api-key> \
+  --main-api-key <your-main-api-key> \
+  --fallback-api-key <your-fallback-api-key> \
+  --cluster-base-url https://api.anthropic.com/v1 \
+  --main-base-url https://api.anthropic.com/v1 \
+  --fallback-base-url https://api.anthropic.com/v1 \
+  --cluster-model claude-sonnet-4 \
+  --main-model claude-sonnet-4 \
+  --fallback-model glm-4p5
+```
+
+API keys are stored in your operating system keychain via the `keyring` library, never in plain text. Non-sensitive settings are saved to `~/.codewiki/config.json` by `ConfigManager`.
+
+### Option 2: Run From a Local Checkout
+
+```bash
 git clone https://github.com/flamingo-stack/CodeWiki.git
 cd CodeWiki
-
-# 2. Install Python dependencies
 pip install -r requirements.txt
-
-# 3. Configure your LLM provider (cluster/main/fallback)
-python -m codewiki config set \
-  --cluster-api-key "YOUR_API_KEY" \
-  --main-api-key "YOUR_API_KEY" \
-  --fallback-api-key "YOUR_API_KEY" \
-  --cluster-model "claude-sonnet-4" \
-  --main-model "claude-sonnet-4" \
-  --fallback-model "claude-sonnet-4" \
-  --cluster-base-url "https://api.anthropic.com/v1" \
-  --main-base-url "https://api.anthropic.com/v1" \
-  --fallback-base-url "https://api.anthropic.com/v1"
-
-# 4. Run it against any local repository
-cd /path/to/some/repo
-python -m codewiki generate
+pip install -e .
 ```
 
-### Option B — Run the web application with Docker Compose
+`mermaid-py`, one of the project's dependencies, validates generated Mermaid diagrams and requires Node.js `>=14.0.0` to be installed on your machine.
+
+### Option 3: Run With Docker Compose
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/flamingo-stack/CodeWiki.git
-cd CodeWiki
-
-# 2. Provide environment variables (LLM keys, models, etc.) in a .env file
-#    at the repository root
-cat > .env << 'EOF'
-MAIN_MODEL=claude-sonnet-4
-CLUSTER_MODEL=claude-sonnet-4
-FALLBACK_MODEL=claude-sonnet-4
-MAIN_API_KEY=YOUR_API_KEY
-CLUSTER_API_KEY=YOUR_API_KEY
-FALLBACK_API_KEY=YOUR_API_KEY
-EOF
-
-# 3. Create the external network required by the compose file
-docker network create codewiki-network
-
-# 4. Start the web application
-docker compose -f docker/docker-compose.yml up -d --build
+cd docker
+docker compose up --build
 ```
 
-The web application listens on `http://localhost:8000` (configurable via `APP_PORT`).
+This builds the image from `docker/Dockerfile` and starts the `codewiki` service defined in `docker/docker-compose.yml`. The container exposes the web app on port `8000` (configurable via `APP_PORT`), mounts `../output` for persistent cache and generated docs, and reads environment variables from a `.env` file at the repository root.
 
-> No default credentials, usernames, or passwords are built into CodeWiki — LLM API keys must come from your own provider account, and you supply them explicitly as shown above.
+### Generate Your First Documentation Run
 
-By default, generated docs are written under a `docs/` output directory relative to your target repository:
+From inside any Git repository you want documented:
 
-```text
-docs/
-├── README.md              # Top-level repository overview
-├── metadata.json           # Generation statistics and job info
-└── <module-name>/
-    └── <module-name>.md    # Per-module documentation
+```bash
+codewiki generate --verbose
 ```
+
+This runs dependency analysis, module clustering, and documentation generation, reported through five weighted progress stages. Output is written to `./docs` by default, including hierarchical Markdown files, `module_tree.json`, and `metadata.json`.
 
 ## Documentation
 
-📚 See the [Documentation](./docs/README.md) for comprehensive guides, architecture references, and tutorials.
+📚 See the [Documentation](./docs/README.md) for comprehensive guides.
 
-## Community
+Starting points:
 
-CodeWiki development and support is coordinated through the OpenMSP Slack community:
-- [OpenMSP](https://www.openmsp.ai/)
-- [Join the Slack workspace](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
+- [Introduction](./docs/getting-started/introduction.md)
+- [Prerequisites](./docs/getting-started/prerequisites.md)
+- [Quick Start](./docs/getting-started/quick-start.md)
+- [First Steps](./docs/getting-started/first-steps.md)
+- [Architecture Reference](./docs/reference/architecture/README.md)
+- [Ecosystem Reference](./docs/reference/architecture/ecosystem.md)
 
 ---
 <div align="center">
-  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>Flamingo</b></a> team
+  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>flamingo</b></a> team
 </div>
