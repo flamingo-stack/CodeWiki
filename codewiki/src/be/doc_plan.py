@@ -49,9 +49,9 @@ def _overview_structure(module_tree: Dict[str, Any], module_path: List[str], pag
     from codewiki.src.be.documentation_generator import counted_components
     tree = counted_components(deepcopy(module_tree))
     info: Any = tree
-    for part in module_path:
+    for depth, part in enumerate(module_path):
         info = info[part]
-        if part != module_path[-1]:
+        if depth < len(module_path) - 1:
             info = info.get("children", {})
         else:
             info["is_target_for_overview_generation"] = True
@@ -73,9 +73,9 @@ def build_plan(module_tree: Dict[str, Any], components: Dict[str, Any], processi
 
     def node_at(path: List[str]) -> Dict[str, Any]:
         info: Any = module_tree
-        for part in path:
+        for depth, part in enumerate(path):
             info = info[part]
-            if part != path[-1]:
+            if depth < len(path) - 1:
                 info = info.get("children", {})
         return info
 
