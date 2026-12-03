@@ -971,6 +971,41 @@ EXTENSION_TO_LANGUAGE = {
 }
 
 
+# How many component names the module tree shows for one module; the rest are counted.
+MODULE_TREE_COMPONENTS_SHOWN = 30
+
+
+def _modules_near(module_tree: dict[str, any], module_name: str) -> set[int]:
+    """The modules whose components the prompt for `module_name` names: itself, the modules beside it and its own
+    children. Identified by object id, because a module name can repeat in the tree."""
+    def find(tree: dict[str, any]) -> tuple[dict, dict] | None:
+        for key, value in tree.items():
+            if key == module_name:
+                return tree, value
+            children = value.get("children") if isinstance(value, dict) else None
+            if isinstance(children, dict) and children:
+                found = find(children)
+                if found:
+                    return found
+        return None
+
+    found = find(module_tree)
+    if not found:
+        return set()
+    level, own = found
+    near = {id(v) for v in level.values()}
+    children = own.get("children") if isinstance(own, dict) else None
+    if isinstance(children, dict):
+        near.update(id(v) for v in children.values())
+    return near
+
+
+def _component_line(held: list[str]) -> str:
+    shown = held[:MODULE_TREE_COMPONENTS_SHOWN]
+    more = len(held) - len(shown)
+    return ', '.join(shown) + (f" ... and {more} more" if more > 0 else "")
+
+
 def format_user_prompt(module_name: str, core_component_ids: list[str], components: Dict[str, Any], module_tree: dict[str, any]) -> str:
     """
     Format the user prompt with module name and organized core component codes.
@@ -993,8 +1028,12 @@ def format_user_prompt(module_name: str, core_component_ids: list[str], componen
     logger.info(f"   │  └─ Components: {', '.join(core_component_ids[:5])}" +
                 (f" ... and {len(core_component_ids) - 5} more" if len(core_component_ids) > 5 else ""))
 
-    # format module tree
+    # format module tree: every module by name, so the page can link to any of them, but component names only near
+    # the module being written (itself, the modules beside it and its children), at most 30 each. Every
+    # component of every module made the tree 1.7M characters (~430K tokens) on each call for openframe-oss-lib's 503
+    # modules, past the fallback model's 1M-token window and at that cost on every page.
     lines = []
+    near = _modules_near(module_tree, module_name)
 
     def _format_module_tree(module_tree: dict[str, any], indent: int = 0):
         for key, value in module_tree.items():
@@ -1003,7 +1042,11 @@ def format_user_prompt(module_name: str, core_component_ids: list[str], componen
             else:
                 lines.append(f"{'  ' * indent}{key}")
 
-            lines.append(f"{'  ' * (indent + 1)} Core components: {', '.join(value.get('components', []))}")
+            held = value.get('components', [])
+            if id(value) in near:
+                lines.append(f"{'  ' * (indent + 1)} Core components: {_component_line(held)}")
+            elif held:
+                lines.append(f"{'  ' * (indent + 1)} Core components: {len(held)}")
             if ("children" in value) and isinstance(value["children"], dict) and len(value["children"]) > 0:
                 lines.append(f"{'  ' * (indent + 1)} Children:")
                 _format_module_tree(value["children"], indent + 2)
