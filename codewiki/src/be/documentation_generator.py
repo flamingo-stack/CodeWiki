@@ -38,6 +38,19 @@ from codewiki.src.utils import file_manager
 from codewiki.src.be.agent_orchestrator import AgentOrchestrator
 
 
+# How much of each child page an overview prompt is given: its opening, which says what the module is. Whole pages
+# made openframe-oss-lib's repository overview (187 top-level modules) about 560K tokens, past the main model's window.
+OVERVIEW_CHILD_PAGE_CHARS = int(os.environ.get("CODEWIKI_OVERVIEW_CHILD_PAGE_CHARS", "2000") or 2000)
+
+
+def page_opening(page: str, limit: int = OVERVIEW_CHILD_PAGE_CHARS) -> str:
+    """The start of a page, up to `limit` characters, cut at the last paragraph break inside it (else the limit)."""
+    if len(page) <= limit:
+        return page
+    cut = page.rfind("\n\n", 0, limit)
+    return page[: cut if cut > limit // 2 else limit].rstrip() + "\n\n(continued in the module's own page)"
+
+
 def counted_components(tree: Dict[str, Any]) -> Dict[str, Any]:
     """The tree an overview prompt is given, each module's component list replaced by its count. An overview is written
     from the tree's shape and the child pages; the lists made openframe-oss-lib's every overview prompt hold all
@@ -181,7 +194,7 @@ class DocumentationGenerator:
             child_doc_path = os.path.join(working_dir, child_name, f"{child_name}.md")
 
             if os.path.exists(child_doc_path):
-                child_info["docs"] = file_manager.load_text(child_doc_path)
+                child_info["docs"] = page_opening(file_manager.load_text(child_doc_path))
             else:
                 logger.warning(f"Module docs not found at {child_doc_path}")
                 child_info["docs"] = ""
