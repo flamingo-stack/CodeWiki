@@ -6,6 +6,7 @@ SYNTHETIC_MODULE_PATCH: Patched by flamingo-stack to prevent context overflow
 This module contains the DocumentationGenerator class which orchestrates the
 documentation generation process for a given repository.
 """
+import asyncio
 import logging
 import os
 import json
@@ -35,6 +36,33 @@ from codewiki.src.config import (
 )
 from codewiki.src.utils import file_manager
 from codewiki.src.be.agent_orchestrator import AgentOrchestrator
+
+
+# How much of each child page an overview prompt is given: its opening, which says what the module is. Whole pages
+# made openframe-oss-lib's repository overview (187 top-level modules) about 560K tokens, past the main model's window.
+OVERVIEW_CHILD_PAGE_CHARS = int(os.environ.get("CODEWIKI_OVERVIEW_CHILD_PAGE_CHARS", "2000") or 2000)
+
+
+def page_opening(page: str, limit: int = OVERVIEW_CHILD_PAGE_CHARS) -> str:
+    """The start of a page, up to `limit` characters, cut at the last paragraph break inside it (else the limit)."""
+    if len(page) <= limit:
+        return page
+    cut = page.rfind("\n\n", 0, limit)
+    return page[: cut if cut > limit // 2 else limit].rstrip() + "\n\n(continued in the module's own page)"
+
+
+def counted_components(tree: Dict[str, Any]) -> Dict[str, Any]:
+    """The tree an overview prompt is given, each module's component list replaced by its count. An overview is written
+    from the tree's shape and the child pages; the lists made openframe-oss-lib's every overview prompt hold all
+    20,000 component names. Changes the tree it is given (pass a copy)."""
+    for info in tree.values():
+        if isinstance(info, dict):
+            held = info.pop("components", None)
+            if isinstance(held, list):
+                info["component_count"] = len(held)
+            if isinstance(info.get("children"), dict):
+                counted_components(info["children"])
+    return tree
 
 
 class DocumentationGenerator:
@@ -144,7 +172,7 @@ class DocumentationGenerator:
                                  working_dir: str) -> Dict[str, Any]:
         """Build structure for overview generation with 1-depth children docs and target indicator."""
         
-        processed_module_tree = deepcopy(module_tree)
+        processed_module_tree = counted_components(deepcopy(module_tree))
         module_info = processed_module_tree
         for path_part in module_path:
             module_info = module_info[path_part]
@@ -166,7 +194,7 @@ class DocumentationGenerator:
             child_doc_path = os.path.join(working_dir, child_name, f"{child_name}.md")
 
             if os.path.exists(child_doc_path):
-                child_info["docs"] = file_manager.load_text(child_doc_path)
+                child_info["docs"] = page_opening(file_manager.load_text(child_doc_path))
             else:
                 logger.warning(f"Module docs not found at {child_doc_path}")
                 child_info["docs"] = ""
@@ -208,88 +236,114 @@ class DocumentationGenerator:
 
         if len(module_tree) > 0:
             logger.info(f"├─ Processing {len(processing_order)} modules...")
-            for idx, (module_path, module_name) in enumerate(processing_order, 1):
-                try:
-                    # Get the module info from the tree
-                    module_info = module_tree
-                    for path_part in module_path:
-                        module_info = module_info[path_part]
-                        if path_part != module_path[-1]:  # Not the last part
-                            module_info = module_info.get("children", {})
+            # Pages are written CODEWIKI_CONCURRENCY at a time (default 6). A parent's overview reads its children's
+            # pages, so modules go in waves by height: every leaf first, then the parents whose children are all
+            # written, up to the top. One page after another, openframe-oss-lib's 563 pages came to about seven hours,
+            # past the job's six-hour limit.
+            limit = asyncio.Semaphore(max(1, int(os.environ.get("CODEWIKI_CONCURRENCY", "6") or 6)))
+            numbered = {tuple(path): idx for idx, (path, _name) in enumerate(processing_order, 1)}
 
-                    # Skip if already processed
-                    module_key = "/".join(module_path)
-                    if module_key in processed_modules:
-                        logger.debug(f"│  ├─ [{idx}/{len(processing_order)}] Skipping {module_key} (already processed)")
-                        continue
+            def height(path: List[str]) -> int:
+                info: Any = module_tree
+                for part in path:
+                    info = info[part]
+                    if part != path[-1]:
+                        info = info.get("children", {})
+                children = info.get("children") or {}
+                return 1 + max((height(path + [child]) for child in children), default=-1) if children else 0
 
-                    # Process the module
-                    if self.is_leaf_module(module_info):
-                        component_list = module_info["components"]
-                        logger.info(f"│  ├─ [{idx}/{len(processing_order)}] 📄 Leaf module: {module_key}")
-                        logger.info(f"│  │  ├─ Components: {len(component_list)}")
-                        logger.info(f"│  │  │  └─ {', '.join(component_list[:5])}" +
-                                   (f" ... and {len(component_list) - 5} more" if len(component_list) > 5 else ""))
+            async def process_one(module_path: List[str], module_name: str):
+                nonlocal final_module_tree
+                idx = numbered[tuple(module_path)]
+                async with limit:
+                    try:
+                        # Get the module info from the tree
+                        module_info = module_tree
+                        for path_part in module_path:
+                            module_info = module_info[path_part]
+                            if path_part != module_path[-1]:  # Not the last part
+                                module_info = module_info.get("children", {})
 
-                        # Log file breakdown
-                        files_with_components = {}
-                        for comp_name in component_list:
-                            if comp_name in components:
-                                file_path = components[comp_name].relative_path
-                                if file_path not in files_with_components:
-                                    files_with_components[file_path] = []
-                                files_with_components[file_path].append(comp_name)
+                        # Skip if already processed
+                        module_key = "/".join(module_path)
+                        if module_key in processed_modules:
+                            logger.debug(f"│  ├─ [{idx}/{len(processing_order)}] Skipping {module_key} (already processed)")
+                            return
 
-                        logger.info(f"│  │  └─ Files: {len(files_with_components)}")
-                        for file_path, comps in list(files_with_components.items())[:3]:
-                            logger.debug(f"│  │     ├─ {file_path} ({len(comps)} component{'s' if len(comps) > 1 else ''})")
-                        if len(files_with_components) > 3:
-                            logger.debug(f"│  │     └─ ... and {len(files_with_components) - 3} more files")
+                        # Process the module
+                        if self.is_leaf_module(module_info):
+                            component_list = module_info["components"]
+                            logger.info(f"│  ├─ [{idx}/{len(processing_order)}] 📄 Leaf module: {module_key}")
+                            logger.info(f"│  │  ├─ Components: {len(component_list)}")
+                            logger.info(f"│  │  │  └─ {', '.join(component_list[:5])}" +
+                                       (f" ... and {len(component_list) - 5} more" if len(component_list) > 5 else ""))
 
-                        logger.debug(f"│  │  └─ Calling LLM for leaf module documentation...")
-                        import time
-                        start_time = time.time()
+                            # Log file breakdown
+                            files_with_components = {}
+                            for comp_name in component_list:
+                                if comp_name in components:
+                                    file_path = components[comp_name].relative_path
+                                    if file_path not in files_with_components:
+                                        files_with_components[file_path] = []
+                                    files_with_components[file_path].append(comp_name)
 
-                        # HIERARCHICAL OUTPUT: Create nested directory based on module_path
-                        nested_working_dir = self._get_nested_working_dir(working_dir, module_path)
+                            logger.info(f"│  │  └─ Files: {len(files_with_components)}")
+                            for file_path, comps in list(files_with_components.items())[:3]:
+                                logger.debug(f"│  │     ├─ {file_path} ({len(comps)} component{'s' if len(comps) > 1 else ''})")
+                            if len(files_with_components) > 3:
+                                logger.debug(f"│  │     └─ ... and {len(files_with_components) - 3} more files")
 
-                        # Ensure all parent directories exist (for deeply nested modules)
-                        file_manager.ensure_directory(nested_working_dir)
-                        logger.debug(f"│  │  └─ Ensured nested directory: {nested_working_dir}")
+                            logger.debug(f"│  │  └─ Calling LLM for leaf module documentation...")
+                            import time
+                            start_time = time.time()
 
-                        final_module_tree = await self.agent_orchestrator.process_module(
-                            module_name, components, module_info["components"], module_path, nested_working_dir
-                        )
-                        elapsed = time.time() - start_time
-                        logger.info(f"│  │     └─ ✅ Generated in {elapsed:.2f}s")
-                    else:
-                        logger.info(f"│  ├─ [{idx}/{len(processing_order)}] 📁 Parent module: {module_key}")
-                        logger.info(f"│  │  ├─ Children: {len(module_info.get('children', {}))} sub-modules")
-                        logger.debug(f"│  │  └─ Calling LLM for parent module overview...")
-                        import time
-                        start_time = time.time()
+                            # HIERARCHICAL OUTPUT: Create nested directory based on module_path
+                            nested_working_dir = self._get_nested_working_dir(working_dir, module_path)
 
-                        # HIERARCHICAL OUTPUT: Create nested directory based on module_path
-                        nested_working_dir = self._get_nested_working_dir(working_dir, module_path)
+                            # Ensure all parent directories exist (for deeply nested modules)
+                            file_manager.ensure_directory(nested_working_dir)
+                            logger.debug(f"│  │  └─ Ensured nested directory: {nested_working_dir}")
 
-                        # Ensure all parent directories exist (for deeply nested modules)
-                        file_manager.ensure_directory(nested_working_dir)
-                        logger.debug(f"│  │  └─ Ensured nested directory: {nested_working_dir}")
+                            final_module_tree = await self.agent_orchestrator.process_module(
+                                module_name, components, module_info["components"], module_path, nested_working_dir
+                            )
+                            elapsed = time.time() - start_time
+                            logger.info(f"│  │     └─ ✅ Generated in {elapsed:.2f}s")
+                        else:
+                            logger.info(f"│  ├─ [{idx}/{len(processing_order)}] 📁 Parent module: {module_key}")
+                            logger.info(f"│  │  ├─ Children: {len(module_info.get('children', {}))} sub-modules")
+                            logger.debug(f"│  │  └─ Calling LLM for parent module overview...")
+                            import time
+                            start_time = time.time()
 
-                        final_module_tree = await self.generate_parent_module_docs(
-                            module_path, nested_working_dir
-                        )
-                        elapsed = time.time() - start_time
-                        logger.info(f"│  │     └─ ✅ Generated in {elapsed:.2f}s")
+                            # HIERARCHICAL OUTPUT: Create nested directory based on module_path
+                            nested_working_dir = self._get_nested_working_dir(working_dir, module_path)
 
-                    processed_modules.add(module_key)
+                            # Ensure all parent directories exist (for deeply nested modules)
+                            file_manager.ensure_directory(nested_working_dir)
+                            logger.debug(f"│  │  └─ Ensured nested directory: {nested_working_dir}")
 
-                except Exception as e:
-                    logger.error(f"│  ├─ [{idx}/{len(processing_order)}] ❌ Failed: {module_key}")
-                    logger.error(f"│  │  └─ Error: {str(e)}")
-                    logger.error(f"│  │  └─ Traceback:\n{traceback.format_exc()}")
-                    # Continue processing other modules (graceful degradation)
-                    continue
+                            final_module_tree = await self.generate_parent_module_docs(
+                                module_path, nested_working_dir
+                            )
+                            elapsed = time.time() - start_time
+                            logger.info(f"│  │     └─ ✅ Generated in {elapsed:.2f}s")
+
+                        processed_modules.add(module_key)
+
+                    except Exception as e:
+                        logger.error(f"│  ├─ [{idx}/{len(processing_order)}] ❌ Failed: {module_key}")
+                        logger.error(f"│  │  └─ Error: {str(e)}")
+                        logger.error(f"│  │  └─ Traceback:\n{traceback.format_exc()}")
+                        # Continue processing other modules (graceful degradation)
+                        return
+
+            waves: Dict[int, List[tuple]] = {}
+            for module_path, module_name in processing_order:
+                waves.setdefault(height(module_path), []).append((module_path, module_name))
+            for level in sorted(waves):
+                await asyncio.gather(*(process_one(path, name) for path, name in waves[level]))
+            final_module_tree = file_manager.load_json(module_tree_path)
 
             # Generate repo overview
             logger.info(f"├─ 📚 Generating repository overview...")
@@ -383,7 +437,8 @@ class DocumentationGenerator:
         logger.info("")
 
         try:
-            parent_docs = call_llm(prompt, self.config)
+            # Off the event loop: other pages are being written at the same time.
+            parent_docs = await asyncio.to_thread(call_llm, prompt, self.config)
 
             # Parse and save parent documentation
             # Handle case where LLM doesn't wrap response in <OVERVIEW> tags

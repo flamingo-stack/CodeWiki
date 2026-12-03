@@ -400,6 +400,16 @@ class CLIDocumentationGenerator:
         
         self.progress_tracker.complete_stage()
         
+        # A plan stops here: every page's prompt is built and measured, nothing is generated (doc_plan.py).
+        from codewiki.src.be.doc_plan import plan_only, build_plan, write_plan
+        if plan_only():
+            custom = (backend_config.agent_instructions or {}).get('custom_instructions') if hasattr(backend_config, 'agent_instructions') else None
+            order = doc_generator.get_processing_order(module_tree)
+            plan = build_plan(module_tree, components, order, custom)
+            write_plan(plan, working_dir)
+            self.job.statistics.total_files_analyzed = len(components)
+            return
+
         # Stage 3: Documentation Generation
         self.progress_tracker.start_stage(3, "Documentation Generation")
         if self.verbose:
