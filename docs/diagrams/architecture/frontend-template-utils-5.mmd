@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Browser
+    participant Routes as Frontend Routes
+    participant Utils as Frontend Template Utils
+    participant Jinja as Jinja2
+    participant BrowserPage as HTML Response
+    Browser->>Routes: Request page or documentation
+    Routes->>Routes: Collect job, navigation, and page data
+    Routes->>Utils: render_template(template, context)
+    Utils->>Jinja: Create environment and load string template
+    Jinja-->>Utils: Rendered HTML
+    Utils-->>Routes: HTML string
+    Routes-->>BrowserPage: Return HTML response

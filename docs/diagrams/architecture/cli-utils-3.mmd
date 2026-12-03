@@ -1,0 +1,8 @@
+flowchart TD
+    Start["Start Documentation Run"] --> Analysis["Dependency Analysis, 40%"]
+    Analysis --> Clustering["Module Clustering, 20%"]
+    Clustering --> Generation["Documentation Generation, 30%"]
+    Generation --> Html["HTML Generation, 5%"]
+    Html --> Finalization["Finalization, 5%"]
+    Generation --> ModuleBar["Module Progress Bar"]
+    ModuleBar --> Cache["Cached or Generating Status"]

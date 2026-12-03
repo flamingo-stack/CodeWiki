@@ -1,0 +1,9 @@
+flowchart LR
+    Trigger["Cleanup Trigger"] --> Cutoff["Current Time Minus Expiry"]
+    Cutoff --> Scan["Scan Cache Index"]
+    Scan --> Collect["Collect Old Repository Hashes"]
+    Collect --> Delete["Delete Matching Index Entries"]
+    Delete --> Changed{"Entries Removed?"}
+    Changed -->|"Yes"| Persist["Save Index"]
+    Changed -->|"No"| Done["Finish"]
+    Persist --> Done

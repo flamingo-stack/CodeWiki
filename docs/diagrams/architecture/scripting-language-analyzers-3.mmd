@@ -1,0 +1,12 @@
+flowchart TD
+    Declaration["Declaration Context"] --> Calls["Function And Method Calls"]
+    Declaration --> Construction["Object Construction"]
+    Declaration --> Inheritance["Inheritance And Implementation"]
+    Declaration --> Types["Type References"]
+    Declaration --> Imports["Imports And Namespace Uses"]
+    Calls --> Edge["CallRelationship"]
+    Construction --> Edge
+    Inheritance --> Edge
+    Types --> Edge
+    Imports --> Edge
+    Edge --> Resolution["Later Repository-Wide Resolution"]

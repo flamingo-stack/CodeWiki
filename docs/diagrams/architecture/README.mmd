@@ -1,26 +1,29 @@
 flowchart TD
-    User["Developer or Documentation User"] --> Entry["CLI or Web Application"]
+    User["CLI User or Web Browser"] --> Entry["CLI and Web Routes"]
+    Entry --> Config["Core Configuration"]
+    Entry --> GitHub["GitHub Repository Processing"]
+    Entry --> Worker["Background Worker"]
+    Entry --> Generator["CLI Documentation Generator"]
 
-    Entry --> CliCore["CLI Core"]
-    Entry --> FrontendCore["Frontend Core"]
+    GitHub --> Repository["Local Repository Checkout"]
+    Worker --> Repository
+    Generator --> Repository
 
-    CliCore --> ConfigCore["Config Core"]
-    FrontendCore --> ConfigCore
+    Repository --> Analysis["Analysis Service"]
+    Analysis --> Structure["Repository Structure Analysis"]
+    Analysis --> CallGraph["Call Graph Analysis"]
+    Structure --> Graph["Dependency Graph"]
+    CallGraph --> Graph
+    Graph --> Clustering["Module Clustering and Tree Construction"]
 
-    CliCore --> BackendCore["Backend Core"]
-    FrontendCore --> BackendCore
+    Clustering --> Docs["Documentation Generation"]
+    Docs --> Orchestrator["Agent Orchestration"]
+    Orchestrator --> Tools["Agent Tools"]
+    Orchestrator --> LLM["LLM Services"]
+    Tools --> Workspace["Documentation Workspace"]
+    LLM --> Workspace
 
-    ConfigCore --> BackendCore
-
-    BackendCore --> Analysis["Dependency Analysis"]
-    Analysis --> Graph["Repository Components and Dependency Graph"]
-    Graph --> Clustering["Module Clustering"]
-    Clustering --> Agents["Agent Orchestration and Editing Tools"]
-    Agents --> Markdown["Hierarchical Markdown Documentation"]
-
-    CliCore --> Html["Static HTML Viewer"]
-    CliCore --> GitOps["Git Branch and Commit Operations"]
-
-    Markdown --> Html
-    FrontendCore --> Cache["Job Status and Documentation Cache"]
-    Markdown --> Cache
+    Workspace --> Output["Hierarchical Markdown Output"]
+    Output --> Cache["Documentation Cache"]
+    Output --> Viewer["HTML Viewer and Web Responses"]
+    Output --> Git["Git Branches and Commits"]

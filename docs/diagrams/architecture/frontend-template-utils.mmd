@@ -1,0 +1,12 @@
+flowchart TD
+    Routes["Frontend Routes"] --> Render["render_template"]
+    Routes --> Navigation["render_navigation"]
+    Routes --> Jobs["render_job_list"]
+    Navigation --> Render
+    Jobs --> Render
+    Render --> Loader["StringTemplateLoader"]
+    Loader --> Jinja["Jinja2 Environment"]
+    Jinja --> Html["Rendered HTML"]
+    Background["Background Worker"] --> JobData["Job Objects"]
+    JobData --> Jobs
+    ModuleTree["Module Tree Data"] --> Navigation

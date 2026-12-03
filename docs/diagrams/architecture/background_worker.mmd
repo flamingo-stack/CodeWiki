@@ -1,0 +1,12 @@
+flowchart LR
+    Caller["Web Application Caller"] --> Worker["Background Worker"]
+    Worker --> Queue["Bounded Job Queue"]
+    Queue --> Thread["Daemon Worker Thread"]
+    Thread --> Cache["Cache Manager"]
+    Thread --> GitHub["GitHub Repository Processor"]
+    Thread --> Config["Web Job Configuration"]
+    Config --> Generator["Documentation Generator"]
+    Generator --> Output["Generated Documentation"]
+    Cache --> CacheFiles["Cache Index and Documentation"]
+    Worker --> JobFile["jobs.json"]
+    Thread --> Temp["Temporary Repository Checkout"]

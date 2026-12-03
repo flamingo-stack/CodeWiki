@@ -1,0 +1,6 @@
+flowchart LR
+    Arguments["file_path, content, repo_path"] --> Entry["analyze_php_file"]
+    Entry --> Construct["Construct TreeSitterPHPAnalyzer"]
+    Construct --> Filter["Template file filter"]
+    Filter --> Parse["Parse PHP source"]
+    Parse --> Result["nodes and call_relationships"]

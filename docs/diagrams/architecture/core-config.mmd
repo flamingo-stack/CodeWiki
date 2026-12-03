@@ -1,0 +1,10 @@
+flowchart LR
+    CliArgs["CLI Arguments"] --> ConfigFactory["Config Factory Methods"]
+    WebJob["Web Job Inputs"] --> ConfigFactory
+    Environment["Environment Variables"] --> ConfigFactory
+    ConfigManager["ConfigManager Settings"] --> ConfigFactory
+    ConfigFactory --> ConfigObject["Validated Config"]
+    ConfigObject --> AgentOrchestration["Agent Orchestration"]
+    ConfigObject --> DependencyAnalysis["Dependency Analysis"]
+    ConfigObject --> DocumentationGeneration["Documentation Generation"]
+    ConfigObject --> FrontendWorker["Frontend Background Worker"]

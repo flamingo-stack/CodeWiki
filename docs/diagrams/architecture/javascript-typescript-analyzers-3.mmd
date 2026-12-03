@@ -1,0 +1,15 @@
+flowchart TD
+    AST["Parsed Abstract Syntax Tree"] --> Scope["Track Current Top-Level Entity"]
+    Scope --> Calls["Call And Await Expressions"]
+    Scope --> Construction["New Expressions"]
+    Scope --> Members["Member And Subscript Expressions"]
+    Scope --> Types["Type Annotations And Type Arguments"]
+    Scope --> Inheritance["Extends And Implements Clauses"]
+    Scope --> JSDoc["JSDoc Types In JavaScript"]
+    Calls --> Relationship["CallRelationship"]
+    Construction --> Relationship
+    Members --> Relationship
+    Types --> Relationship
+    Inheritance --> Relationship
+    JSDoc --> Relationship
+    Relationship --> Graph["Dependency Graph Input"]

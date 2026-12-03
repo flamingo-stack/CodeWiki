@@ -1,0 +1,8 @@
+flowchart TD
+    JavaInput["Java Source Content"] --> JavaParse["Parse with Java Grammar"]
+    JavaParse --> JavaDeclarations["Visit Type and Method Declarations"]
+    JavaDeclarations --> JavaNodes["Emit Java Node Values"]
+    JavaParse --> JavaRelationships["Visit Inheritance, Invocation, and Creation Nodes"]
+    JavaRelationships --> JavaScope["Inspect Method Locals and Class Fields"]
+    JavaScope --> JavaFilter["Filter Built-In Types"]
+    JavaFilter --> JavaEdges["Emit Java CallRelationship Values"]

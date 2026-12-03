@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant Client
+    participant Service as "AnalysisService"
+    participant Repo as "RepoAnalyzer"
+    participant Graph as "CallGraphAnalyzer"
+    participant Parser as "Language Parser"
+
+    Client->>Service: Request repository analysis
+    Service->>Service: Clone and validate remote repository
+    Service->>Repo: Build filtered file tree
+    Repo-->>Service: File tree and summary
+    Service->>Graph: Extract code files
+    Graph->>Parser: Analyze each supported source file
+    Parser-->>Graph: Nodes and call relationships
+    Graph->>Graph: Resolve and deduplicate relationships
+    Graph-->>Service: Graph data and visualization elements
+    Service->>Service: Read root README safely
+    Service->>Service: Build consolidated result
+    Service->>Service: Remove temporary repository
+    Service-->>Client: Return analysis result

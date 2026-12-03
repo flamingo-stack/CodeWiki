@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Command as "CLI Command"
+    participant Factory as "Logger Factory"
+    participant Logger as "CLILogger"
+    participant Click as "Click Output"
+
+    Command->>Factory: create_logger(verbose)
+    Factory->>Factory: Cap noisy SDK loggers
+    Factory-->>Command: Return CLILogger
+    Command->>Logger: Emit status message
+    Logger->>Click: Render colored terminal output

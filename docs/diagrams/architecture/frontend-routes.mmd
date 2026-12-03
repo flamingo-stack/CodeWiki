@@ -1,0 +1,13 @@
+flowchart TD
+    Browser["Browser"] --> Routes["WebRoutes"]
+    Routes --> Worker["Background Worker"]
+    Routes --> Cache["Cache Manager"]
+    Routes --> GitHub["GitHub Repository Processor"]
+    Routes --> Models["Frontend Models"]
+    Routes --> Templates["Template Utilities and Templates"]
+    Routes --> Files["Shared File Manager"]
+    Worker --> Generator["Documentation Generator"]
+    Worker --> Cache
+    GitHub --> Repository["GitHub Repository"]
+    Files --> Docs["Generated Documentation Files"]
+    Templates --> Browser

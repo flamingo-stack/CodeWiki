@@ -1,0 +1,10 @@
+flowchart LR
+    ConfigObject["Config Object"] --> Serialize["to_dict"]
+    Serialize --> SecretPolicy{{"include_secrets?"}}
+    SecretPolicy -->|"No"| SafeData["Non-secret Configuration"]
+    SecretPolicy -->|"Yes"| FullData["Complete Runtime Configuration"]
+    SafeData --> Storage["Persistence, Cache, or Log"]
+    FullData --> TrustedTransfer["Explicit Trusted Transfer"]
+    InputData["Configuration Dictionary"] --> Deserialize["from_dict"]
+    Deserialize --> Filter["Keep Known Dataclass Fields"]
+    Filter --> Rebuilt["Config Instance"]

@@ -1,0 +1,11 @@
+flowchart TD
+    Startup["Application Startup"] --> Initialize["WebAppConfig.ensure_directories()"]
+    Initialize --> Routes["Frontend Route Layer"]
+    Routes --> Submit["Accept Repository Or Job Request"]
+    Submit --> Background["Background Processing"]
+    Background --> Cache["Use CACHE_DIR And TEMP_DIR"]
+    Background --> Git["Use CLONE_TIMEOUT And CLONE_DEPTH"]
+    Background --> Queue["Use QUEUE_SIZE"]
+    Cache --> Retention["Apply Cache And Job Retention Policies"]
+    Git --> Output["Write Generated Data Under OUTPUT_DIR"]
+    Queue --> Output

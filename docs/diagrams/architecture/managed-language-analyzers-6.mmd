@@ -1,0 +1,6 @@
+flowchart LR
+    Declarations["Declarations"] --> Nodes["Node Records"]
+    TypeUses["Type and Call Evidence"] --> Relationships["CallRelationship Records"]
+    Nodes --> Graph["Dependency Graph"]
+    Relationships --> Graph
+    Graph --> Clusters["Dependency Clusters and Documentation Inputs"]

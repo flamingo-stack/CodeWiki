@@ -1,0 +1,30 @@
+sequenceDiagram
+    participant Caller
+    participant Processor as GitHub Repo Processor
+    participant Config as Web App Config
+    participant Git
+    participant Filesystem
+
+    Caller->>Processor: clone_repository(url, target, commit)
+    Processor->>Filesystem: Create target parent directory
+    alt No commit requested
+        Processor->>Config: Read clone depth and timeout
+        Processor->>Git: git clone --depth N
+        Git-->>Processor: Exit status and diagnostics
+    else Commit requested
+        Processor->>Config: Read clone timeout
+        Processor->>Git: git clone
+        Git-->>Processor: Exit status and diagnostics
+        alt Clone succeeds
+            Processor->>Git: git checkout commit
+            Git-->>Processor: Exit status and diagnostics
+        else Clone fails
+            Processor-->>Caller: False
+        end
+    end
+    alt Operation succeeds
+        Processor-->>Caller: True
+    else Operation fails after directory creation
+        Processor->>Filesystem: Remove partial target when applicable
+        Processor-->>Caller: False
+    end

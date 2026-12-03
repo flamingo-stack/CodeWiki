@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller
+    participant Analyzer as TreeSitterPHPAnalyzer
+    participant Parser as TreeSitter PHP
+    participant Resolver as NamespaceResolver
+
+    Caller->>Analyzer: Create with path, content, and repository root
+    Analyzer->>Analyzer: Check template exclusions
+    Analyzer->>Parser: Parse UTF-8 source bytes
+    Parser-->>Analyzer: Return syntax tree
+    Analyzer->>Resolver: Register namespace and use statements
+    Analyzer->>Analyzer: Extract declarations and metadata
+    Analyzer->>Analyzer: Extract dependency relationships
+    Analyzer-->>Caller: Return nodes and relationships

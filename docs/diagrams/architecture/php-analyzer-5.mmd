@@ -1,0 +1,11 @@
+flowchart TD
+    Declaration["PHP declaration or expression"] --> Kind{{"Relationship kind"}}
+    Kind -->|"use"| FileCaller["File module ID"]
+    Kind -->|"extends or implements"| TypeCaller["Declaring type ID"]
+    Kind -->|"new or static call"| ClassCaller["Containing class ID"]
+    Kind -->|"Promoted parameter type"| PromotedCaller["Containing class ID"]
+    FileCaller --> Resolve["Resolve and normalize target name"]
+    TypeCaller --> Resolve
+    ClassCaller --> Resolve
+    PromotedCaller --> Resolve
+    Resolve --> Edge["CallRelationship with source line"]

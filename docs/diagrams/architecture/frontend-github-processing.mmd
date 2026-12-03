@@ -1,0 +1,8 @@
+flowchart LR
+    WebRoutes["Web Routes"] --> Processor["GitHub Repo Processor"]
+    Processor --> Validator["URL Validation"]
+    Processor --> Metadata["Repository Metadata"]
+    Processor --> Git["Git Subprocess"]
+    Processor --> Config["Web App Config"]
+    Git --> WorkingTree["Local Working Tree"]
+    Processor --> Logs["Application Logs"]

@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Caller as "Analysis Pipeline"
+    participant Analyzer as "Language Analyzer"
+    participant Parser as "AST Parser"
+    participant Records as "Dependency Records"
+
+    Caller->>Analyzer: Analyze file path, content, repository root
+    Analyzer->>Parser: Parse source text
+    Parser-->>Analyzer: AST
+    Analyzer->>Analyzer: Extract declarations
+    Analyzer->>Analyzer: Extract relationships
+    Analyzer-->>Records: Nodes and CallRelationships
+    Records-->>Caller: Language-neutral analysis result

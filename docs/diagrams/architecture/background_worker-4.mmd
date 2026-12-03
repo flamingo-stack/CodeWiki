@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant Caller as Web Application
+    participant Worker as Background Worker
+    participant Cache as Cache Manager
+    participant GitHub as GitHub Processor
+    participant Generator as Documentation Generator
+    participant Disk as Filesystem
+
+    Caller->>Worker: add_job(job ID, JobStatus)
+    Worker->>Worker: enqueue job ID
+    Worker->>Worker: dequeue and mark processing
+    Worker->>Cache: get_cached_docs(repository URL)
+    alt cache hit
+        Cache-->>Worker: existing documentation path
+        Worker->>Disk: save completed status
+        Worker-->>Caller: status available by job ID
+    else cache miss
+        Worker->>GitHub: get_repo_info(repository URL)
+        GitHub-->>Worker: repository metadata
+        Worker->>GitHub: clone_repository(clone URL, temp path, commit)
+        GitHub-->>Worker: clone result
+        Worker->>Generator: run with web-job configuration
+        Generator-->>Worker: generated documentation
+        Worker->>Cache: add_to_cache(repository URL, docs path)
+        Worker->>Disk: save completed status
+        Worker->>Disk: remove temporary checkout
+        Worker-->>Caller: status and documentation path available
+    end

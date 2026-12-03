@@ -1,0 +1,7 @@
+flowchart TD
+    Request["GET request"] --> GetJobs["Read all jobs"]
+    GetJobs --> Sort["Sort by creation time"]
+    Sort --> Limit["Keep newest 100 jobs"]
+    Limit --> Context["Build empty form context"]
+    Context --> Render["Render web interface template"]
+    Render --> Response["Return HTML response"]

@@ -1,0 +1,9 @@
+flowchart LR
+    Orchestrator["Agent Orchestrator"] --> Context["CodeWikiDeps"]
+    Context --> Editor["str_replace_editor"]
+    Context --> Graph["Code Graph Tools"]
+    Editor --> Repo["Repository Workspace"]
+    Editor --> Docs["Documentation Workspace"]
+    Editor --> Mermaid["Mermaid Validator"]
+    Graph --> Hub["Flamingo Code Graph Hub"]
+    Hub --> External["Cross Repository Definitions"]

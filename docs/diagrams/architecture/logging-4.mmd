@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Command as CLI Command
+    participant Factory as create_logger()
+    participant Quiet as quiet_third_party_loggers()
+    participant Registry as Python Logging Registry
+    participant Logger as CLILogger
+    Command->>Factory: Request logger with verbose flag
+    Factory->>Quiet: Apply default WARNING threshold
+    Quiet->>Registry: Set levels for HTTP and SDK loggers
+    Registry-->>Quiet: Levels updated
+    Factory->>Logger: Construct logger
+    Logger-->>Factory: Configured CLILogger
+    Factory-->>Command: Return logger

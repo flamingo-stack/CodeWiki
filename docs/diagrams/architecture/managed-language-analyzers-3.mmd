@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Caller
+    participant EntryPoint
+    participant Analyzer
+    participant TreeSitter
+    participant Models
+
+    Caller->>EntryPoint: analyze source file
+    EntryPoint->>Analyzer: construct analyzer
+    Analyzer->>TreeSitter: load grammar and parse UTF-8 content
+    TreeSitter-->>Analyzer: syntax tree
+    Analyzer->>Analyzer: extract declaration nodes
+    Analyzer->>Analyzer: extract relationships
+    Analyzer->>Models: create Node and CallRelationship values
+    Analyzer-->>EntryPoint: analyzer collections
+    EntryPoint-->>Caller: nodes and relationships

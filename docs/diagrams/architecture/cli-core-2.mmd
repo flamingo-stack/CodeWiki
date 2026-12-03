@@ -1,28 +1,26 @@
 sequenceDiagram
-    participant CLI as "CLI Command"
-    participant CM as "ConfigManager"
-    participant DG as "CLIDocumentationGenerator"
-    participant BE as "Backend Core"
-    participant HG as "HTMLGenerator"
-    participant GM as "GitManager"
+    participant User as "CLI user"
+    participant Gen as "CLIDocumentationGenerator"
+    participant Backend as "DocumentationGenerator"
+    participant Tracker as "ProgressTracker"
+    participant Output as "Output directory"
+    participant Viewer as "HTMLGenerator"
 
-    CLI->>CM: load()
-    CM-->>CLI: Configuration + API keys
-    CLI->>DG: generate()
-    DG->>DG: DocumentationJob.start()
-    DG->>BE: DocumentationGenerator(backend_config)
-    BE-->>DG: components, leaf_nodes
-    DG->>BE: cluster_modules(...)
-    BE-->>DG: module_tree
-    DG->>BE: generate_module_documentation(...)
-    BE-->>DG: markdown + metadata files
-    opt generate_html enabled
-        DG->>HG: generate(output_path, ...)
-        HG-->>DG: index.html
+    User->>Gen: Start generation
+    Gen->>Gen: Start DocumentationJob
+    Gen->>Backend: Build BackendConfig from CLI settings
+    Gen->>Tracker: Run dependency analysis stage
+    Backend->>Backend: Build dependency graph
+    Backend-->>Gen: Components and leaf nodes
+    Gen->>Tracker: Run module clustering stage
+    Backend->>Backend: Load or create module tree
+    Backend-->>Output: Save module tree JSON
+    Gen->>Tracker: Run documentation stage
+    Backend->>Backend: Generate module documentation
+    Backend-->>Output: Write Markdown and metadata
+    opt HTML requested
+        Gen->>Viewer: Generate static viewer
+        Viewer-->>Output: Write index.html
     end
-    DG->>DG: DocumentationJob.complete()
-    DG-->>CLI: DocumentationJob
-    opt create-branch requested
-        CLI->>GM: create_documentation_branch()
-        CLI->>GM: commit_documentation(docs_path)
-    end
+    Gen->>Gen: Verify metadata and complete job
+    Gen-->>User: Return DocumentationJob

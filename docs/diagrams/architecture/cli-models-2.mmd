@@ -1,0 +1,10 @@
+flowchart TD
+    JsonInput["JSON Mapping"] --> ConfigFromDict["Configuration.from_dict"]
+    ConfigFromDict --> TypedConfig["Typed Configuration"]
+    TypedConfig --> ConfigValidate["Configuration.validate"]
+    TypedConfig --> ConfigToDict["Configuration.to_dict"]
+    ConfigToDict --> JsonOutput["Persisted Configuration"]
+    JobInput["Job Mapping"] --> JobFromDict["DocumentationJob.from_dict"]
+    JobFromDict --> TypedJob["Typed Documentation Job"]
+    TypedJob --> JobToDict["DocumentationJob.to_dict"]
+    JobToDict --> JobJson["DocumentationJob.to_json"]

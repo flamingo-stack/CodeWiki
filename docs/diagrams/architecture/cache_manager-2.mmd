@@ -1,0 +1,5 @@
+flowchart TD
+    Url["Repository URL"] --> Encode["UTF-8 Encoding"]
+    Encode --> Digest["SHA-256 Digest"]
+    Digest --> Truncate["First 16 Hex Characters"]
+    Truncate --> Key["Cache Index Key"]

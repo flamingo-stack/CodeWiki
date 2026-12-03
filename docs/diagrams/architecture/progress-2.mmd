@@ -1,0 +1,26 @@
+classDiagram
+    class ProgressTracker {
+        +STAGE_WEIGHTS
+        +STAGE_NAMES
+        +total_stages
+        +current_stage
+        +stage_progress
+        +start_stage(stage, description)
+        +update_stage(progress, message)
+        +complete_stage(message)
+        +get_overall_progress()
+        +get_eta()
+        -_format_elapsed()
+    }
+
+    class ModuleProgressBar {
+        +total_modules
+        +current_module
+        +verbose
+        +bar
+        +update(module_name, cached)
+        +finish()
+    }
+
+    ProgressTracker ..> Click : writes terminal output
+    ModuleProgressBar ..> Click : creates progress bar and output

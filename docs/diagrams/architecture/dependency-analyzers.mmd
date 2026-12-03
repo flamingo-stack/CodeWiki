@@ -1,0 +1,8 @@
+flowchart LR
+    Source["Source File"] --> Router["Language Analyzer Selection"]
+    Router --> Python["Python AST Analyzer"]
+    Router --> TreeSitter["Tree-sitter Analyzers"]
+    Python --> Records["Node and CallRelationship Records"]
+    TreeSitter --> Records
+    Records --> Graph["Dependency Graph and Call Graph"]
+    Graph --> Consumers["Clustering and Documentation"]

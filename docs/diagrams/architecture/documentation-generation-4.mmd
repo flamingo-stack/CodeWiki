@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Generator as DocumentationGenerator
+    participant Files as Documentation Files
+    participant Prompt as Overview Prompt Formatter
+    participant Model as LLM Service
+
+    Generator->>Files: Load module_tree.json
+    Generator->>Files: Read direct child page openings
+    Generator->>Generator: Count components and mark target module
+    Generator->>Prompt: Format module or repository overview prompt
+    Prompt-->>Generator: Rendered prompt
+    Generator->>Model: Generate overview off event loop
+    Model-->>Generator: Overview response
+    Generator->>Generator: Extract OVERVIEW content when present
+    Generator->>Files: Save overview page

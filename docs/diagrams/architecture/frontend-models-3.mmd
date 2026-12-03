@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Client as Web Client
+    participant Routes as Frontend Routes
+    participant Worker as Background Worker
+    participant Job as Job Status
+    Client->>Routes: Submit repository URL
+    Routes->>Job: Create queued job
+    Routes-->>Client: Return job identifier
+    Worker->>Job: Set processing state and start time
+    Client->>Routes: Request job status
+    Routes->>Job: Read current state
+    Routes-->>Client: Build JobStatusResponse
+    Worker->>Job: Record completion or failure
+    Client->>Routes: Request final status
+    Routes-->>Client: Return result metadata

@@ -1,133 +1,178 @@
 # CodeWiki
 
-CodeWiki is an AI-assisted documentation generator for software repositories. It analyzes source code across supported languages, builds dependency relationships, clusters components into logical modules, and uses LLM-backed agents to produce hierarchical Markdown documentation. It provides both a terminal workflow and a web application workflow for generating, viewing, caching, and optionally publishing documentation.
+## Purpose
 
-Repository: [flamingo-stack/CodeWiki](https://github.com/flamingo-stack/CodeWiki)
+CodeWiki is a Python-based repository analysis and documentation-generation system. It accepts a local repository or GitHub URL, analyzes its structure and dependencies, builds a language-independent component graph, and uses configurable language-model agents to generate hierarchical Markdown documentation.
 
-## End-to-End Architecture
+The repository supports both:
+
+- A command-line workflow for generating, committing, and publishing documentation.
+- A web application for submitting repositories, tracking background jobs, caching results, and viewing generated documentation.
+
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    User["Developer or Documentation User"] --> Entry["CLI or Web Application"]
+    User["CLI User or Web Browser"] --> Entry["CLI and Web Routes"]
+    Entry --> Config["Core Configuration"]
+    Entry --> GitHub["GitHub Repository Processing"]
+    Entry --> Worker["Background Worker"]
+    Entry --> Generator["CLI Documentation Generator"]
 
-    Entry --> CliCore["CLI Core"]
-    Entry --> FrontendCore["Frontend Core"]
+    GitHub --> Repository["Local Repository Checkout"]
+    Worker --> Repository
+    Generator --> Repository
 
-    CliCore --> ConfigCore["Config Core"]
-    FrontendCore --> ConfigCore
+    Repository --> Analysis["Analysis Service"]
+    Analysis --> Structure["Repository Structure Analysis"]
+    Analysis --> CallGraph["Call Graph Analysis"]
+    Structure --> Graph["Dependency Graph"]
+    CallGraph --> Graph
+    Graph --> Clustering["Module Clustering and Tree Construction"]
 
-    CliCore --> BackendCore["Backend Core"]
-    FrontendCore --> BackendCore
+    Clustering --> Docs["Documentation Generation"]
+    Docs --> Orchestrator["Agent Orchestration"]
+    Orchestrator --> Tools["Agent Tools"]
+    Orchestrator --> LLM["LLM Services"]
+    Tools --> Workspace["Documentation Workspace"]
+    LLM --> Workspace
 
-    ConfigCore --> BackendCore
-
-    BackendCore --> Analysis["Dependency Analysis"]
-    Analysis --> Graph["Repository Components and Dependency Graph"]
-    Graph --> Clustering["Module Clustering"]
-    Clustering --> Agents["Agent Orchestration and Editing Tools"]
-    Agents --> Markdown["Hierarchical Markdown Documentation"]
-
-    CliCore --> Html["Static HTML Viewer"]
-    CliCore --> GitOps["Git Branch and Commit Operations"]
-
-    Markdown --> Html
-    FrontendCore --> Cache["Job Status and Documentation Cache"]
-    Markdown --> Cache
+    Workspace --> Output["Hierarchical Markdown Output"]
+    Output --> Cache["Documentation Cache"]
+    Output --> Viewer["HTML Viewer and Web Responses"]
+    Output --> Git["Git Branches and Commits"]
 ```
 
-## Generation Lifecycle
+## End-to-End Workflow
 
-```mermaid
-sequenceDiagram
-    participant User as "User"
-    participant Entry as "CLI or Web Entry Point"
-    participant Config as "Config Core"
-    participant Backend as "DocumentationGenerator"
-    participant Analysis as "Dependency Analysis"
-    participant Agent as "Documentation Agent"
-    participant Output as "Documentation Output"
-
-    User->>Entry: Submit repository and generation settings
-    Entry->>Config: Build runtime configuration
-    Entry->>Backend: Start documentation generation
-    Backend->>Analysis: Build dependency graph
-    Analysis-->>Backend: Components and relationships
-    Backend->>Backend: Cluster components into modules
-    Backend->>Agent: Generate leaf module documentation
-    Agent->>Output: Write validated Markdown
-    Backend->>Output: Create parent overviews and metadata
-    Output-->>Entry: Generated documentation tree
-    Entry-->>User: Serve, render, or publish documentation
-```
-
-## Repository Structure
-
-```text
-CodeWiki/
-├── codewiki/
-│   ├── cli/                 CLI configuration, generation, HTML, and Git workflows
-│   └── src/
-│       ├── be/              Backend analysis, orchestration, and documentation engine
-│       ├── fe/              FastAPI web application and background job processing
-│       └── config.py        Shared runtime configuration
-└── test_clustering/         Module clustering diagnostic and validation tests
-```
+1. **Repository intake** — CLI or web routes receive a local path or GitHub repository URL.
+2. **Configuration** — Core configuration combines provider settings, model limits, output paths, repository options, and agent instructions.
+3. **Repository preparation** — GitHub processing clones the repository when necessary and supports shallow or commit-specific checkouts.
+4. **Dependency analysis** — Repository structure and language-specific analyzers discover files, functions, components, and call relationships.
+5. **Graph construction** — Dependency utilities normalize identifiers, resolve relationships, persist graph data, and select documentation entry points.
+6. **Documentation planning** — Module clustering creates a hierarchy of leaf modules, parent modules, and repository-level overviews.
+7. **Agent execution** — Agent orchestration selects agents based on module complexity, supplies repository context, invokes agent tools, applies retries and fallbacks, and merges module-tree changes safely.
+8. **Documentation output** — Documentation generation writes leaf pages, parent overviews, repository summaries, metadata, and generation statistics.
+9. **Delivery** — The CLI can create commits and comparison URLs, while the web application caches results and renders Markdown through its viewer.
 
 ## Core Modules
 
-| Module | Location | Responsibility | Documentation |
-|---|---|---|---|
-| CLI Core | `codewiki/cli` | Provides the terminal-facing workflow, persistent configuration, generation-job tracking, progress reporting, HTML generation, and Git operations. | [CLI Core](cli-core.md) |
-| Backend Core | `codewiki/src/be` | Implements repository analysis, dependency graph construction, module clustering, agent orchestration, and Markdown generation. | [Backend Core](backend-core.md) |
-| Frontend Core | `codewiki/src/fe` | Provides the web-facing application for repository submission, asynchronous processing, status tracking, caching, and documentation delivery. | [Frontend Core](frontend-core.md) |
-| Config Core | `codewiki/src/config.py` | Defines the shared `Config` runtime object for paths, LLM providers, generation limits, source roots, and agent instructions. | [Config Core](config-core.md) |
-| Test Clustering Core | `test_clustering` | Validates live and offline module-clustering behavior, ID normalization, and response validation. | [Test Clustering Core](test-clustering-core.md) |
-
-## Module Relationships
-
-```mermaid
-flowchart LR
-    Cli["CLI Core"] --> Config["Config Core"]
-    Web["Frontend Core"] --> Config
-    Config --> Backend["Backend Core"]
-
-    Backend --> Analysis["Dependency Analysis"]
-    Backend --> Agents["Agent Orchestration"]
-    Backend --> Docs["Documentation Generation"]
-
-    ClusteringTests["Test Clustering Core"] --> Config
-    ClusteringTests --> Backend
-```
-
-## Documentation References
-
 ### CLI Core
 
-- [Configuration Management](configuration_management.md)
-- [Job and Generation Models](job_and_generation_models.md)
-- [Generation Pipeline](generation_pipeline.md)
-- [CLI Utilities](cli_utilities.md)
+Path: `codewiki/cli`
 
-### Backend Core
+Coordinates command-line generation, configuration persistence, Git operations, progress reporting, and static HTML viewer creation.
 
-- [Agent Orchestration and Tools](agent-orchestration-and-tools/agent-orchestration-and-tools.md)
-- [Dependency Analysis](dependency-analysis/dependency-analysis.md)
-  - [Repository and Call Graph Analysis](dependency-analysis/repository_and_call_graph_analysis.md)
-  - [Language Analyzers](dependency-analysis/language_analyzers.md)
-  - [Dependency Graph Construction](dependency-analysis/dependency_graph_construction.md)
-  - [Data Models and Utilities](dependency-analysis/data_models_and_utilities.md)
-- [Documentation and Services](documentation-and-services/documentation-and-services.md)
+Key components include:
 
-### Frontend Core
+- `CLIDocumentationGenerator`
+- `ConfigManager`
+- `GitManager`
+- `HTMLGenerator`
 
-- [Request Handling](frontend-core/request_handling/request_handling.md)
-- [Job Processing](frontend-core/job_processing/job_processing.md)
-- [GitHub Integration](frontend-core/github_integration/github_integration.md)
-- [Configuration and Data Models](frontend-core/configuration_and_data_models/configuration_and_data_models.md)
+### CLI Models
 
-### Test Modules
+Path: `codewiki/cli/models`
 
-- [Test Fixtures](test_fixtures.md)
-- [Test Runners](test_runners.md)
-- [Live Clustering Tests](test-clustering-core/live_clustering_tests/live_clustering_tests.md)
-- [Validation and Logic Tests](test-clustering-core/validation_and_logic_tests/validation_and_logic_tests.md)
+Defines typed data contracts for persistent configuration and documentation jobs, including generation options, model settings, lifecycle status, statistics, and serialization.
+
+### CLI Utils
+
+Path: `codewiki/cli/utils`
+
+Provides terminal logging and progress reporting. Its documented sub-modules are:
+
+- [Logging](cli-utils/logging/logging.md)
+- [Progress](cli-utils/progress/progress.md)
+
+### Core Configuration
+
+Path: `codewiki/src/config.py`
+
+Provides the validated `Config` object used across CLI, web, analysis, orchestration, and generation workflows.
+
+### Dependency Analysis Core
+
+Path: `codewiki/src/be/dependency_analyzer/analysis`
+
+Coordinates repository inspection, filtered file-tree construction, call-graph analysis, language-specific parsing, README loading, and cleanup of temporary repositories.
+
+### Dependency Analyzers
+
+Path: `codewiki/src/be/dependency_analyzer/analyzers`
+
+Converts Python, JavaScript, TypeScript, PHP, and other supported source files into language-independent nodes and call relationships using Python AST and Tree-sitter analyzers.
+
+### Dependency Analyzer Utils
+
+Path: `codewiki/src/be/dependency_analyzer`
+
+Provides graph models, identifier normalization, relationship resolution, persistence, validation, clustering support, and leaf-component selection.
+
+### Agent Orchestration
+
+Path: `codewiki/src/be/agent_orchestrator.py`
+
+Runs documentation agents for individual modules, chooses agents by complexity, supplies context, manages retries and usage limits, and merges generated module-tree changes.
+
+[Agent Orchestration implementation](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/be/agent_orchestrator.py)
+
+### Agent Tools
+
+Path: `codewiki/src/be/agent_tools`
+
+Provides repository inspection, documentation editing, dependency context, and optional code-graph integration for agent runs.
+
+Core source files include:
+
+- [`code_graph.py`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/be/agent_tools/code_graph.py)
+- [`deps.py`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/be/agent_tools/deps.py)
+- [`str_replace_editor.py`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/be/agent_tools/str_replace_editor.py)
+
+### Documentation Generation
+
+Path: `codewiki/src/be/documentation_generator.py`
+
+Orchestrates graph loading, module ordering, leaf-page generation, parent and repository overviews, hierarchical output, metadata, and generation statistics.
+
+[Documentation Generation implementation](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/be/documentation_generator.py)
+
+### LLM Services
+
+Path: `codewiki/src/be/llm_services.py`
+
+Builds provider clients and agent models, supports Anthropic and OpenAI-compatible protocols, applies stage-specific settings, records usage, and manages main-model and fallback-model requests.
+
+### Frontend Routes and Models
+
+Path: `codewiki/src/fe`
+
+Provides the web API boundary, repository submissions, job status responses, cache metadata, documentation viewing, and template rendering.
+
+Important areas include:
+
+- `routes.py` — HTTP request handling and documentation viewing.
+- `models.py` — repository, job, and cache data contracts.
+- `background_worker.py` — asynchronous job execution.
+- `cache_manager.py` — generated-documentation caching.
+- `github_processor.py` — GitHub URL validation and repository cloning.
+- `template_utils.py` — Jinja2 rendering and navigation helpers.
+
+### Shared Utils
+
+Path: `codewiki/src/utils.py`
+
+Provides synchronous filesystem primitives for creating directories, reading and writing JSON, and handling text files through `FileManager`.
+
+[Shared Utils implementation](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/src/utils.py)
+
+## Output
+
+CodeWiki produces a documentation workspace containing:
+
+- Repository and module overview Markdown files.
+- Leaf-module documentation generated from source components.
+- A persisted dependency graph and module tree.
+- Generation metadata and statistics.
+- Optional static HTML output for local viewing or GitHub Pages.
+- Optional Git branches and commits containing generated documentation.

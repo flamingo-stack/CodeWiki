@@ -1,10 +1,10 @@
 # Ecosystem: CodeWiki
 
-> Generated from the repository graph by the Flamingo documentation pipeline. Do not edit by hand: it is rebuilt from the manifests and sources on every merge.
+> Generated from the repository graph by the flamingo documentation pipeline. Do not edit by hand: it is rebuilt from the manifests and sources on every merge.
 
 ## Role
 
-CodeWiki is a **unknown**.
+CodeWiki is a **unknown** (python).
 
 ## Upstream dependencies
 
@@ -32,5 +32,6 @@ flowchart LR
 
 ## Index state
 
-- Snapshot: `32826fc8086d` on `main`, indexed 2026-09-18T01:33:54.283+00:00
-- Coverage: full (every other managed repository has a fresh graph, so a symbol with no consumer here has no consumer in the org)
+- Snapshot: `9eb1b82deb88` on `main`, indexed 2026-12-03T14:27:37.067+00:00
+- Coverage: partial (some repositories have no fresh graph, so an empty consumer list proves nothing about them)
+- Not indexed: 1 repository not visible to this repository

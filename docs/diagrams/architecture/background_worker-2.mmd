@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Queued: add_job()
+    Queued --> Processing: worker dequeues ID
+    Processing --> Completed: cache hit
+    Processing --> Completed: generation succeeds
+    Processing --> Failed: exception
+    Completed --> [*]
+    Failed --> [*]

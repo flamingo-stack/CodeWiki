@@ -1,0 +1,15 @@
+flowchart TD
+    JobStart["Receive Jobs"] --> JobEmpty{{"Jobs Is Empty?"}}
+    JobEmpty -->|"Yes"| JobEmptyOutput["Return Empty String"]
+    JobEmpty -->|"No"| Iterate["Iterate Jobs"]
+    Iterate --> Header["Render Repository And Status"]
+    Header --> Progress{{"Has Progress?"}}
+    Progress -->|"Yes"| ProgressMarkup["Render Progress"]
+    Progress -->|"No"| Completed{{"Completed With Docs Path?"}}
+    ProgressMarkup --> Completed
+    Completed -->|"Yes"| DocsLink["Render Documentation Link"]
+    Completed -->|"No"| NextJob["Continue Jobs"]
+    DocsLink --> NextJob
+    NextJob --> MoreJobs{{"More Jobs?"}}
+    MoreJobs -->|"Yes"| Iterate
+    MoreJobs -->|"No"| Result["Return Job List HTML"]

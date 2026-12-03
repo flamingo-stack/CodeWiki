@@ -1,0 +1,11 @@
+flowchart LR
+    ParserApi["Tree-sitter Parser API"] --> CGrammar["tree_sitter_c"]
+    ParserApi --> CppGrammar["tree_sitter_cpp"]
+    CGrammar --> CAnalyzer["TreeSitterCAnalyzer"]
+    CppGrammar --> CppAnalyzer["TreeSitterCppAnalyzer"]
+    CAnalyzer --> NodeModel["Node"]
+    CAnalyzer --> RelationshipModel["CallRelationship"]
+    CppAnalyzer --> NodeModel
+    CppAnalyzer --> RelationshipModel
+    NodeModel --> Downstream["Dependency Analysis Consumers"]
+    RelationshipModel --> Downstream

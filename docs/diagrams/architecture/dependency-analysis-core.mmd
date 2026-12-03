@@ -1,0 +1,14 @@
+flowchart TD
+    Input["Local Path or GitHub URL"] --> Service["AnalysisService"]
+    Service --> Structure["RepoAnalyzer"]
+    Structure --> Tree["Filtered File Tree"]
+    Tree --> Extract["CallGraphAnalyzer"]
+    Extract --> Parsers["Language-Specific AST Parsers"]
+    Parsers --> Nodes["Function Nodes"]
+    Parsers --> Calls["Call Relationships"]
+    Nodes --> Resolve["Resolve and Deduplicate"]
+    Calls --> Resolve
+    Resolve --> Output["AnalysisResult and Visualization Data"]
+    Service --> Readme["Safe README Reader"]
+    Service --> Cleanup["Temporary Repository Cleanup"]
+    Readme --> Output

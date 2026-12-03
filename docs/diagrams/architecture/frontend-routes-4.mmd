@@ -1,0 +1,24 @@
+flowchart TD
+    Request["Request documentation file"] --> ValidateId["Validate job identifier"]
+    ValidateId -->|"Invalid"| BadRequest["Return 400"]
+    ValidateId -->|"Valid"| Lookup["Look up job status"]
+    Lookup --> JobFound{{"Job exists?"}}
+    JobFound -->|"Yes"| Completed{{"Completed with docs path?"}}
+    Completed -->|"No"| NotAvailable["Return 404 documentation unavailable"]
+    Completed -->|"Yes"| UseJobPath["Use job documentation path"]
+    JobFound -->|"No"| Decode["Convert job ID to repository name"]
+    Decode --> CacheLookup["Look up cache using repository URL"]
+    CacheLookup --> CacheFound{{"Cached files exist?"}}
+    CacheFound -->|"No"| NotFound["Return 404 documentation not found"]
+    CacheFound -->|"Yes"| Recreate["Recreate completed job status"]
+    Recreate --> Persist["Persist reconstructed job statuses"]
+    Persist --> UseCachePath["Use cached documentation path"]
+    UseJobPath --> LoadSupport["Load module tree and metadata"]
+    UseCachePath --> LoadSupport
+    LoadSupport --> ResolveFile["Resolve requested file beneath docs root"]
+    ResolveFile --> Exists{{"File exists?"}}
+    Exists -->|"No"| FileMissing["Return 404 file not found"]
+    Exists -->|"Yes"| Read["Read Markdown text"]
+    Read --> Convert["Convert Markdown to HTML"]
+    Convert --> Render["Render documentation viewer template"]
+    Render --> Response["Return HTML response"]

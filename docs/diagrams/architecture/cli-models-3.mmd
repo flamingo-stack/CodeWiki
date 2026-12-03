@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant CLI as "CLI Command"
+    participant Models as "Cli Models"
+    participant Keys as "Config Manager And Keyring"
+    participant Backend as "Backend Config"
+    participant Generator as "Documentation Generator"
+    participant Record as "Documentation Job"
+
+    CLI->>Models: Load Configuration from JSON
+    Models->>Models: Coerce and validate settings
+    CLI->>Models: Convert settings for repository and output
+    Models->>Keys: Resolve missing runtime API keys
+    Keys-->>Models: Return provider credentials
+    Models->>Backend: Build runtime Config
+    CLI->>Record: Create pending job
+    CLI->>Record: Mark job running
+    CLI->>Generator: Start documentation generation
+    Generator-->>Record: Update files, modules, and statistics
+    Generator-->>CLI: Return success or error
+    CLI->>Record: Mark completed or failed
+    Record-->>CLI: Serialize job record

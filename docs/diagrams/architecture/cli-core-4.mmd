@@ -1,0 +1,9 @@
+flowchart TD
+    Repo["Repository path"] --> Open["Open Git repository"]
+    Open --> Clean{{"Worktree clean?"}}
+    Clean -->|"no and not forced"| Stop["Raise RepositoryError"]
+    Clean -->|"yes or forced"| Branch["Create documentation branch"]
+    Branch --> Generate["Generate documentation"]
+    Generate --> Stage["Stage output directory"]
+    Stage --> Commit["Commit documentation"]
+    Commit --> Compare["Build optional GitHub compare URL"]

@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> DefaultsLoaded
+    DefaultsLoaded --> DirectoriesEnsured
+    DirectoriesEnsured --> ApplicationReady
+    ApplicationReady --> JobProcessing
+    JobProcessing --> ApplicationReady
+    ApplicationReady --> Shutdown
+    Shutdown --> [*]

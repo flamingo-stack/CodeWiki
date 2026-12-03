@@ -1,0 +1,9 @@
+flowchart TD
+    Start["Module Components"] --> Files["Collect Distinct Component Files"]
+    Files --> Decision{{"More Than One File?"}}
+    Decision -->|"Yes"| Complex["Create Complex Agent"]
+    Decision -->|"No"| Leaf["Create Leaf Agent"]
+    Complex --> ChildTool["Include Sub-Module Tool"]
+    Leaf --> NoChildTool["Omit Sub-Module Tool"]
+    ChildTool --> Run["Run Documentation Agent"]
+    NoChildTool --> Run

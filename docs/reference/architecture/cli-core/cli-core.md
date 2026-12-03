@@ -2,101 +2,235 @@
 
 ## Overview
 
-The Cli Core module implements the command-line interface layer of CodeWiki. It is the entry point that end users interact with when running documentation generation from a terminal: it manages persistent configuration (models, API keys, generation settings), wraps the [Backend Core](backend-core.md) documentation engine with progress reporting and CLI-friendly error handling, produces a self-contained HTML viewer for GitHub Pages, integrates with git to create documentation branches and commits, and defines the data models (`Configuration`, `DocumentationJob`, etc.) that describe a generation run from start to finish.
+The Cli Core module is the command-line integration layer for CodeWiki. It turns repository analysis and documentation generation into an operable CLI workflow by coordinating configuration, backend generation, progress reporting, optional HTML publishing, and Git operations.
 
-Cli Core does not perform dependency analysis or call an LLM directly - that work is delegated to [Backend Core](backend-core.md). Instead, Cli Core is responsible for:
+The module has four primary responsibilities:
 
-- Translating user-facing configuration (persisted in `~/.codewiki/config.json` and the system keyring) into the backend's runtime `Config` object
-- Orchestrating the multi-stage generation pipeline and reporting progress to the terminal
-- Managing git repository state (clean-check, branch creation, committing generated docs)
-- Rendering a static HTML documentation viewer for GitHub Pages
-- Providing consistent logging and progress-bar utilities across all CLI commands
+- **Generation orchestration:** `CLIDocumentationGenerator` adapts the backend documentation generator to CLI concerns such as progress stages, job state, logging, output collection, and error translation.
+- **Configuration persistence:** `ConfigManager` stores non-sensitive model settings in a versioned JSON file and stores provider API keys in the operating system keyring.
+- **Repository operations:** `GitManager` validates repositories, checks worktree state, creates documentation branches, commits generated output, and derives GitHub comparison URLs.
+- **Static viewer creation:** `HTMLGenerator` combines generated module metadata with a packaged viewer template to produce an `index.html` suitable for local viewing or GitHub Pages.
 
-## Architecture
+The implementation is in the `codewiki/cli` package and integrates with backend services under `codewiki/src/be`, shared configuration under `codewiki/src/config.py`, and CLI model and utility modules.
+
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    User["CLI User / codewiki command"] --> ConfigMgmt["Configuration Management"]
-    User --> GenPipeline["Generation Pipeline"]
-
-    ConfigMgmt -->|"loads/saves Configuration"| ConfigFile[("~/.codewiki/config.json + keyring")]
-    ConfigMgmt -->|"builds backend Config"| GenPipeline
-
-    GenPipeline -->|"tracks progress via"| CLIUtils["CLI Utilities"]
-    GenPipeline -->|"produces"| JobModels["Job and Generation Models"]
-    GenPipeline -->|"delegates analysis/generation"| BackendCore["Backend Core"]
-    GenPipeline -->|"branch/commit operations"| GitOps["Git Manager"]
-    GenPipeline -->|"renders viewer"| HTMLOut["index.html (GitHub Pages)"]
-
-    subgraph submodules["Cli Core Sub-Modules"]
-        ConfigMgmt
-        JobModels
-        GenPipeline
-        CLIUtils
-    end
+    CliCommand["CLI command"] --> ConfigManager["ConfigManager"]
+    CliCommand --> GitManager["GitManager"]
+    CliCommand --> Generator["CLIDocumentationGenerator"]
+    Generator --> BackendConfig["Backend configuration"]
+    Generator --> BackendGenerator["DocumentationGenerator"]
+    Generator --> Progress["ProgressTracker"]
+    Generator --> Job["DocumentationJob"]
+    BackendGenerator --> Analysis["Dependency analysis"]
+    BackendGenerator --> Clustering["Module clustering"]
+    BackendGenerator --> Markdown["Markdown and metadata output"]
+    Generator --> HTML["HTMLGenerator"]
+    HTML --> Viewer["index.html"]
+    GitManager --> Branch["Documentation branch"]
+    GitManager --> Commit["Documentation commit"]
+    ConfigManager --> Json["Versioned config JSON"]
+    ConfigManager --> Keyring["System keyring"]
 ```
 
-### How a generation run flows
+## Runtime Boundaries
+
+Cli Core is an adapter rather than an independent documentation engine. `CLIDocumentationGenerator` delegates repository analysis, module clustering, and documentation generation to the backend `DocumentationGenerator`. The CLI layer supplies the backend with a configuration assembled from CLI settings, then observes and reports the operation through job and progress objects.
+
+The main runtime boundaries are:
+
+| Boundary | Responsibility | Data exchanged |
+| --- | --- | --- |
+| CLI and configuration | Load and persist user choices and credentials | `Configuration`, provider settings, keyring values |
+| CLI and backend | Translate CLI options into backend settings | `BackendConfig`, agent instructions, token limits |
+| Backend and output directory | Write generated documentation and metadata | Markdown files, JSON module trees, `metadata.json` |
+| Output directory and viewer | Embed documentation indexes and metadata into a static page | `module_tree.json`, `metadata.json`, `index.html` |
+| CLI and Git | Place generated artifacts into a repository workflow | Branch names, commit hashes, remote URLs |
+
+## Documentation Generation
+
+### CLIDocumentationGenerator
+
+`CLIDocumentationGenerator` is the central coordinator for a CLI generation job. It accepts a repository path, output directory, configuration dictionary, verbosity flag, optional HTML generation, and an optional diagrams directory.
+
+During initialization it creates a five-stage `ProgressTracker` and a new `DocumentationJob`. It also records repository, output, and model display metadata in the job. The displayed LLM configuration includes the main model, clustering model, and main provider base URL.
+
+Before generation begins, the class configures the backend logger named `codewiki.src.be`. Verbose mode emits informational messages to standard output; non-verbose mode suppresses informational and debug messages while retaining warnings and errors on standard error. Propagation is disabled to prevent duplicate log lines.
+
+### Generation Lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant CLI as "CLI Command"
-    participant CM as "ConfigManager"
-    participant DG as "CLIDocumentationGenerator"
-    participant BE as "Backend Core"
-    participant HG as "HTMLGenerator"
-    participant GM as "GitManager"
+    participant User as "CLI user"
+    participant Gen as "CLIDocumentationGenerator"
+    participant Backend as "DocumentationGenerator"
+    participant Tracker as "ProgressTracker"
+    participant Output as "Output directory"
+    participant Viewer as "HTMLGenerator"
 
-    CLI->>CM: load()
-    CM-->>CLI: Configuration + API keys
-    CLI->>DG: generate()
-    DG->>DG: DocumentationJob.start()
-    DG->>BE: DocumentationGenerator(backend_config)
-    BE-->>DG: components, leaf_nodes
-    DG->>BE: cluster_modules(...)
-    BE-->>DG: module_tree
-    DG->>BE: generate_module_documentation(...)
-    BE-->>DG: markdown + metadata files
-    opt generate_html enabled
-        DG->>HG: generate(output_path, ...)
-        HG-->>DG: index.html
+    User->>Gen: Start generation
+    Gen->>Gen: Start DocumentationJob
+    Gen->>Backend: Build BackendConfig from CLI settings
+    Gen->>Tracker: Run dependency analysis stage
+    Backend->>Backend: Build dependency graph
+    Backend-->>Gen: Components and leaf nodes
+    Gen->>Tracker: Run module clustering stage
+    Backend->>Backend: Load or create module tree
+    Backend-->>Output: Save module tree JSON
+    Gen->>Tracker: Run documentation stage
+    Backend->>Backend: Generate module documentation
+    Backend-->>Output: Write Markdown and metadata
+    opt HTML requested
+        Gen->>Viewer: Generate static viewer
+        Viewer-->>Output: Write index.html
     end
-    DG->>DG: DocumentationJob.complete()
-    DG-->>CLI: DocumentationJob
-    opt create-branch requested
-        CLI->>GM: create_documentation_branch()
-        CLI->>GM: commit_documentation(docs_path)
-    end
+    Gen->>Gen: Verify metadata and complete job
+    Gen-->>User: Return DocumentationJob
 ```
 
-## Sub-Modules
+The normal workflow is implemented in `generate()` and `_run_backend_generation()`:
 
-Cli Core is organized into four functional areas, each documented in detail below:
+1. The job is started and the CLI context is enabled for the backend.
+2. `BackendConfig.from_cli()` receives per-provider models, API keys, base URLs, API versions, token limits, temperature settings, token field names, module size limits, maximum depth, agent instructions, and the optional diagrams directory.
+3. Dependency analysis builds the component graph and identifies leaf nodes. The job records analyzed component and leaf-node counts.
+4. Module clustering loads a cached first module tree when available, otherwise invokes the clustering backend. The resulting tree is saved to both configured module-tree files.
+5. If clustering returns an empty tree while leaf nodes exist, the generator creates synthetic modules. The `CODEWIKI_MAX_FILES_PER_MODULE` environment setting controls the batch size and defaults to five files per module. This prevents the entire repository from falling back into one oversized context.
+6. Oversized pages are split before documentation generation so generated prompts remain within the configured source budget.
+7. A plan-only mode can stop after building and writing the generation plan. In that mode no documentation is generated.
+8. Documentation generation invokes the backend for each module, creates repository metadata, and records generated Markdown and JSON files in the job.
+9. When configured, Mermaid diagrams are extracted from Markdown files into the separate diagrams directory and an index README is created there.
+10. Optional HTML generation runs as a fourth progress stage. Finalization verifies `metadata.json`, creates a fallback copy from the job if necessary, and completes the job.
 
-### [Configuration Management](configuration_management.md)
+### Progress and Failure Semantics
 
-Handles persistent user settings and secure credential storage. `ConfigManager` reads/writes `~/.codewiki/config.json` and stores per-provider API keys in the system keyring (macOS Keychain, Windows Credential Manager, Linux Secret Service). The `Configuration` and `AgentInstructions` data models describe model selection (cluster/main/fallback), token/temperature settings, and custom documentation instructions, and know how to convert themselves into the backend's runtime `Config` object.
+The generator exposes five logical stages through `ProgressTracker`: dependency analysis, module clustering, documentation generation, optional HTML generation, and finalization. Backend failures are wrapped as `APIError` instances with stage-specific context. Existing `APIError` exceptions are preserved after the job is marked failed. Unexpected exceptions also mark the job failed before being re-raised.
 
-### [Job and Generation Models](job_and_generation_models.md)
+The returned `DocumentationJob` therefore acts as the durable summary of a successful run, while failed runs retain their error state for callers that handle the exception.
 
-Defines the data models that represent a single documentation generation run: `DocumentationJob` (status, timestamps, statistics, generated files), `JobStatus`, `GenerationOptions`, `JobStatistics`, and `LLMConfig`. These models provide serialization (`to_dict`/`to_json`/`from_dict`) used for the `metadata.json` produced alongside generated documentation.
+## Configuration Management
 
-### [Generation Pipeline](generation_pipeline.md)
+### ConfigManager
 
-The operational core of the CLI: `CLIDocumentationGenerator` adapts the [Backend Core](backend-core.md) documentation engine to the CLI, coordinating the dependency-analysis, module-clustering, and documentation-generation stages while updating progress and building the `DocumentationJob`. `HTMLGenerator` renders a static, self-contained `index.html` viewer suitable for GitHub Pages. `GitManager` provides git operations (clean working-directory checks, documentation branch creation, committing generated docs, and GitHub PR URL construction) used by CLI commands that want to publish documentation via a pull request.
+`ConfigManager` separates sensitive credentials from ordinary settings:
 
-### [Cli Utilities](cli_utilities.md)
+- Non-sensitive settings are stored in `~/.codewiki/config.json`.
+- Cluster, main, and fallback provider API keys are stored through the `keyring` library using the `codewiki` service.
+- Configuration files carry version `1.0`, allowing future migration logic to distinguish older formats.
 
-Shared terminal UX helpers: `CLILogger` for colored, leveled console output, and `ProgressTracker`/`ModuleProgressBar` for multi-stage progress reporting and per-module progress bars during long-running generation jobs.
+The manager lazily caches keys and configuration in memory. `load()` reads and parses the JSON file, reconstructs a `Configuration` object, and attempts to load all three provider keys. Keyring failures do not prevent non-sensitive configuration from loading, but they leave unavailable keys as `None`.
 
-## Relationship to Other Modules
+`save()` updates only arguments supplied by the caller. It creates the configuration directory when needed, loads an existing configuration when present, validates the configuration once required model fields are available, writes keys to the keyring, and safely writes the JSON settings. File-system failures become `ConfigurationError`; unavailable keyring storage also becomes `ConfigurationError` during a save operation.
 
-- **[Backend Core](backend-core.md)**: Cli Core's `CLIDocumentationGenerator` wraps `DocumentationGenerator` and builds the backend's `Config` (via `Configuration.to_backend_config` / `BackendConfig.from_cli`) to perform the actual dependency analysis, clustering, and LLM-driven documentation generation. Cli Core never talks to an LLM or the file system's dependency graph directly.
-- **[Config Core](config-core.md)**: The backend runtime configuration object (`Config`) referenced throughout the generation pipeline lives in this module; Cli Core constructs it but does not define it.
+### Configuration Flow
 
-## Design Notes
+```mermaid
+flowchart LR
+    CliSettings["CLI settings"] --> Save["ConfigManager.save"]
+    Save --> Validate["Validate model configuration"]
+    Validate --> File["Write config.json"]
+    Validate --> Secure["Write provider keys"]
+    Secure --> Keyring["System keyring"]
+    File --> Load["ConfigManager.load"]
+    Keyring --> Load
+    Load --> Config["Configuration object"]
+    Config --> Ready{{"Complete configuration?"}}
+    Ready -->|"yes"| Generate["Allow generation"]
+    Ready -->|"no"| Setup["Require setup"]
+```
 
-- **Separation of persistent vs. runtime configuration**: `Configuration` (Cli Core) represents what a user has saved locally, while the backend `Config` object represents a fully-resolved runtime configuration for a single generation job. The conversion happens in `Configuration.to_backend_config`.
-- **Secrets never touch disk in plaintext**: API keys are stored exclusively via `keyring`; `config.json` only contains non-sensitive settings.
-- **Progress reporting is stage-based**: `ProgressTracker` models generation as five weighted stages (dependency analysis, clustering, documentation generation, optional HTML generation, finalization) to provide ETA estimates without requiring the backend to know about CLI concerns.
-- **CLI adapter isolates backend logging**: `CLIDocumentationGenerator._configure_backend_logging` reconfigures backend loggers (`codewiki.src.be`) with colored formatting and appropriate verbosity so backend log noise doesn't leak into normal (non-verbose) CLI output.
+`is_configured()` requires both a complete `Configuration` and all three provider API keys. This is stricter than `load()`: a configuration file can be loaded successfully while still being incomplete for generation. `delete_api_keys()` removes all provider credentials, and `clear()` removes both credentials and the configuration file.
+
+## Git Integration
+
+### GitManager
+
+`GitManager` wraps GitPython for repository-specific documentation workflows. It resolves the supplied path, searches parent directories for a Git repository, and raises `RepositoryError` with setup guidance when no repository is found.
+
+The manager supports the following operations:
+
+- `check_clean_working_directory()` reports modified and untracked files, limiting each category to the first three entries in the status message.
+- `create_documentation_branch()` refuses to branch from a dirty worktree unless `force=True`. It creates a timestamped branch named `docs/codewiki-YYYYMMDD-HHMMSS`, adds a numeric suffix on collision, and checks out the new branch.
+- `commit_documentation()` stages the documentation path and creates a generated-documentation commit, using a default message when none is supplied.
+- `get_remote_url()`, `get_current_branch()`, and `get_commit_hash()` expose repository context for metadata and user feedback.
+- `branch_exists()` checks local branch names.
+- `get_github_pr_url()` converts GitHub SSH remotes to HTTPS and returns a compare URL for the generated branch. Non-GitHub remotes and repositories without an `origin` remote return `None`.
+
+```mermaid
+flowchart TD
+    Repo["Repository path"] --> Open["Open Git repository"]
+    Open --> Clean{{"Worktree clean?"}}
+    Clean -->|"no and not forced"| Stop["Raise RepositoryError"]
+    Clean -->|"yes or forced"| Branch["Create documentation branch"]
+    Branch --> Generate["Generate documentation"]
+    Generate --> Stage["Stage output directory"]
+    Stage --> Commit["Commit documentation"]
+    Commit --> Compare["Build optional GitHub compare URL"]
+```
+
+The branch operation intentionally protects unrelated uncommitted work by default. Callers that explicitly use `force=True` accept responsibility for creating a branch from the current worktree state.
+
+## Static HTML Viewer
+
+### HTMLGenerator
+
+`HTMLGenerator` produces a self-contained viewer page from the packaged `github_pages/viewer_template.html` template. It can receive module-tree and metadata objects directly or load them from a documentation directory.
+
+`load_module_tree()` reads `module_tree.json`. If the file is absent, it returns a minimal Overview tree so the viewer can still render. Invalid or unreadable module-tree data raises `FileSystemError`. `load_metadata()` reads `metadata.json`; metadata is optional, so missing or invalid metadata returns `None`.
+
+`generate()` performs these steps:
+
+1. Auto-loads module tree and metadata from `docs_dir` when callers have not supplied them.
+2. Loads and validates the viewer template path.
+3. Builds an informational panel from generation metadata, including model, date, short commit identifier, component count, and maximum depth when available.
+4. Escapes the document title before inserting it into the template.
+5. Embeds configuration, module-tree, and metadata JSON into template placeholders.
+6. Adds a repository link when a repository URL is available.
+7. Calculates a relative documentation base path when the viewer output is outside the documentation directory.
+8. Creates the destination directory and writes the final HTML file with safe file utilities.
+
+The informational panel is deliberately tolerant of incomplete metadata. Timestamp parsing and optional fields are ignored when malformed or absent, allowing the viewer to remain usable even when metadata was produced by an older generator.
+
+`detect_repository_info()` uses GitPython to derive a repository name, normalize an SSH GitHub remote to HTTPS, and compute the conventional GitHub Pages URL. Repository detection is best effort and returns `None` values when the path is not readable as a Git repository.
+
+## End-to-End Data Flow
+
+```mermaid
+flowchart LR
+    Repository["Source repository"] --> Git["GitManager"]
+    Repository --> Generator["CLIDocumentationGenerator"]
+    ConfigFile["config.json"] --> ConfigManager["ConfigManager"]
+    Keyring["System keyring"] --> ConfigManager
+    ConfigManager --> Generator
+    Generator --> Graph["Dependency graph"]
+    Graph --> Tree["Module tree"]
+    Tree --> Docs["Markdown documentation"]
+    Docs --> Metadata["metadata.json"]
+    Tree --> Viewer["HTMLGenerator"]
+    Metadata --> Viewer
+    Viewer --> Index["index.html"]
+    Docs --> Git
+    Index --> Git
+```
+
+## Error Handling and Operational Considerations
+
+- Configuration parsing and file access errors are represented as `ConfigurationError` or `FileSystemError` rather than leaking low-level exceptions to CLI callers.
+- Missing keyring support is detectable through `keyring_available`. Loading can continue without credentials, but `is_configured()` remains false until all required keys are available.
+- Repository errors are reported as `RepositoryError`, including actionable guidance for initializing a repository or cleaning the worktree.
+- Backend generation errors are normalized to `APIError` with operation-specific messages.
+- HTML metadata is optional and non-critical; the viewer can render with a fallback module tree and no information panel.
+- Backend logging is reconfigured for each CLI generator instance. Because existing handlers are cleared and propagation is disabled, embedding applications should account for this logger ownership behavior.
+- Generated file tracking is based on files directly present in the output directory at collection time. Nested outputs should be considered separately by callers if they need a complete recursive inventory.
+
+## Source Components
+
+- [`CLIDocumentationGenerator`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/cli/adapters/doc_generator.py) — CLI generation adapter and lifecycle coordinator.
+- [`ConfigManager`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/cli/config_manager.py) — configuration and credential persistence.
+- [`GitManager`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/cli/git_manager.py) — Git repository and branch operations.
+- [`HTMLGenerator`](https://github.com/flamingo-stack/CodeWiki/blob/main/codewiki/cli/html_generator.py) — static documentation viewer generation.
+
+## Summary
+
+Cli Core provides the operational shell around CodeWiki's backend documentation pipeline. It keeps credentials out of the configuration file, translates user-facing settings into backend configuration, makes long-running generation observable through progress and job state, optionally produces a browsable static viewer, and integrates generated artifacts with a controlled Git branch and commit workflow.

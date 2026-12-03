@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Caller as "Dependency Analyzer"
+    participant Facade as "Analyzer Facade"
+    participant Parser as "Tree-sitter Parser"
+    participant Analyzer as "Analyzer Instance"
+    participant Models as "Node And CallRelationship Models"
+
+    Caller->>Facade: Provide file path, content, and repository path
+    Facade->>Analyzer: Construct JavaScript or TypeScript analyzer
+    Analyzer->>Parser: Initialize grammar-specific parser
+    Parser-->>Analyzer: Parser or initialization failure
+    Analyzer->>Parser: Parse UTF-8 source content
+    Parser-->>Analyzer: Abstract syntax tree
+    Analyzer->>Analyzer: Extract declarations and relationships
+    Analyzer->>Models: Build nodes and relationship records
+    Models-->>Facade: Return node list and relationship list
+    Facade-->>Caller: Return analyzer result tuple

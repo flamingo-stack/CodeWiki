@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Workflow as CLI Workflow
+    participant Tracker as ProgressTracker
+    participant Terminal as Terminal
+
+    Workflow->>Tracker: Construct tracker
+    Workflow->>Tracker: start_stage(1)
+    Tracker-->>Terminal: Print stage header
+    Workflow->>Tracker: update_stage(progress, message)
+    Tracker-->>Terminal: Print verbose message when enabled
+    Workflow->>Tracker: complete_stage(message)
+    Tracker-->>Terminal: Print completion and duration when verbose
+    Workflow->>Tracker: start_stage(2)
+    Tracker-->>Terminal: Print next stage header
+    Workflow->>Tracker: get_overall_progress()
+    Tracker-->>Workflow: Return weighted progress
+    Workflow->>Tracker: get_eta()
+    Tracker-->>Workflow: Return estimated remaining time

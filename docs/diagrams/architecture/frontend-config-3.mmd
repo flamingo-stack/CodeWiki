@@ -1,0 +1,8 @@
+sequenceDiagram
+    participant Caller
+    participant Config as WebAppConfig
+    participant OS as Operating System
+    Caller->>Config: get_absolute_path(relative path)
+    Config->>OS: Resolve path against current working directory
+    OS-->>Config: Absolute path string
+    Config-->>Caller: Return absolute path

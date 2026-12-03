@@ -1,0 +1,15 @@
+flowchart TD
+    Name["Referenced PHP name"] --> Empty{{"Name is empty?"}}
+    Empty -->|"Yes"| Original["Return unchanged"]
+    Empty -->|"No"| Qualified{{"Starts with a leading slash?"}}
+    Qualified -->|"Yes"| Strip["Remove leading slash"]
+    Qualified -->|"No"| Alias["Check exact alias"]
+    Strip --> Alias
+    Alias -->|"Found"| Resolved["Return imported FQN"]
+    Alias -->|"Not found"| PrefixAlias["Check first qualified segment"]
+    PrefixAlias -->|"Found"| Join["Join alias target and suffix"]
+    PrefixAlias -->|"Not found"| Namespace{{"Current namespace exists?"}}
+    Namespace -->|"Yes"| AddNamespace["Prefix current namespace"]
+    Namespace -->|"No"| Original
+    Join --> Resolved
+    AddNamespace --> Resolved

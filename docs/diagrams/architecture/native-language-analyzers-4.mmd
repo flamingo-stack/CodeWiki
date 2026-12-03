@@ -1,0 +1,9 @@
+flowchart TD
+    CSource["C Source"] --> CTree["C Syntax Tree"]
+    CTree --> CDefinitions["Functions, Structs, Global Declarations"]
+    CDefinitions --> CNodes["Function and Struct Nodes"]
+    CTree --> CCalls["Call Expressions"]
+    CTree --> CIdentifiers["Identifiers"]
+    CCalls --> CCallEdges["Unresolved Function Call Edges"]
+    CIdentifiers --> CVariableCheck["Global Variable Lookup"]
+    CVariableCheck --> CVariableEdges["Resolved Variable Usage Edges"]

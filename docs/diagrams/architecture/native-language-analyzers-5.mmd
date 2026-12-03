@@ -1,0 +1,8 @@
+flowchart TD
+    CppSource["C++ Source"] --> CppTree["C++ Syntax Tree"]
+    CppTree --> Declarations["Classes, Structs, Functions, Methods, Namespaces"]
+    CppTree --> Expressions["Calls, New Expressions, Identifiers"]
+    CppTree --> Inheritance["Base Class Clauses"]
+    Declarations --> CppNodes["Published Class, Struct, and Function Nodes"]
+    Expressions --> CallEdges["Calls, Creates, and Uses Edges"]
+    Inheritance --> InheritEdges["Inherits Edges"]

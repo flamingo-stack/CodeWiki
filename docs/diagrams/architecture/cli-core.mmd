@@ -1,19 +1,17 @@
 flowchart TD
-    User["CLI User / codewiki command"] --> ConfigMgmt["Configuration Management"]
-    User --> GenPipeline["Generation Pipeline"]
-
-    ConfigMgmt -->|"loads/saves Configuration"| ConfigFile[("~/.codewiki/config.json + keyring")]
-    ConfigMgmt -->|"builds backend Config"| GenPipeline
-
-    GenPipeline -->|"tracks progress via"| CLIUtils["CLI Utilities"]
-    GenPipeline -->|"produces"| JobModels["Job and Generation Models"]
-    GenPipeline -->|"delegates analysis/generation"| BackendCore["Backend Core"]
-    GenPipeline -->|"branch/commit operations"| GitOps["Git Manager"]
-    GenPipeline -->|"renders viewer"| HTMLOut["index.html (GitHub Pages)"]
-
-    subgraph submodules["Cli Core Sub-Modules"]
-        ConfigMgmt
-        JobModels
-        GenPipeline
-        CLIUtils
-    end
+    CliCommand["CLI command"] --> ConfigManager["ConfigManager"]
+    CliCommand --> GitManager["GitManager"]
+    CliCommand --> Generator["CLIDocumentationGenerator"]
+    Generator --> BackendConfig["Backend configuration"]
+    Generator --> BackendGenerator["DocumentationGenerator"]
+    Generator --> Progress["ProgressTracker"]
+    Generator --> Job["DocumentationJob"]
+    BackendGenerator --> Analysis["Dependency analysis"]
+    BackendGenerator --> Clustering["Module clustering"]
+    BackendGenerator --> Markdown["Markdown and metadata output"]
+    Generator --> HTML["HTMLGenerator"]
+    HTML --> Viewer["index.html"]
+    GitManager --> Branch["Documentation branch"]
+    GitManager --> Commit["Documentation commit"]
+    ConfigManager --> Json["Versioned config JSON"]
+    ConfigManager --> Keyring["System keyring"]

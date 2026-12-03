@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Pipeline as Dependency Pipeline
+    participant Analyzer as Python AST Analyzer
+    participant AST as Python AST Module
+    participant Models as Shared Models
+
+    Pipeline->>Analyzer: Provide file path, content, and repository root
+    Analyzer->>AST: Parse source content
+    AST-->>Analyzer: Return syntax tree
+    Analyzer->>Analyzer: Visit classes, functions, and calls
+    Analyzer->>Models: Build Node records
+    Analyzer->>Models: Build CallRelationship records
+    Analyzer-->>Pipeline: Return nodes and relationships

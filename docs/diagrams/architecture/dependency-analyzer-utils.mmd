@@ -1,0 +1,13 @@
+flowchart TD
+    Config["Repository Configuration"] --> Builder["Dependency Graph Builder"]
+    Builder --> Parser["Dependency Parser"]
+    Parser --> Analysis["Analysis Service"]
+    Analysis --> Analyzers["Language Analyzers"]
+    Analyzers --> CallData["Functions and Relationships"]
+    CallData --> Models["Node and Relationship Models"]
+    Models --> Upstream["Upstream Component Loader"]
+    Upstream --> Graph["Combined Component Graph"]
+    Graph --> Validation["Graph Completeness Validation"]
+    Validation --> Leaves["Filtered Leaf Nodes"]
+    Graph --> Persist["Deterministic JSON Graph"]
+    Leaves --> Documentation["Documentation Pipeline"]

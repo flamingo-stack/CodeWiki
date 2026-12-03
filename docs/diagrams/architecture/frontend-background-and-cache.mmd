@@ -1,0 +1,11 @@
+flowchart LR
+    Routes["Frontend Routes"] --> Worker["Background Worker"]
+    Worker --> Queue["Processing Queue"]
+    Worker --> Cache["Cache Manager"]
+    Worker --> GitHub["GitHub Repository Processor"]
+    Worker --> Generator["Documentation Generator"]
+    Worker --> Models["Frontend Models"]
+    Cache --> CacheIndex["cache_index.json"]
+    Worker --> JobsFile["jobs.json"]
+    Generator --> Docs["Generated Documentation"]
+    Cache --> Docs
