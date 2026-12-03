@@ -187,9 +187,9 @@ class DocumentationGenerator:
         
         processed_module_tree = counted_components(deepcopy(module_tree))
         module_info = processed_module_tree
-        for path_part in module_path:
+        for depth, path_part in enumerate(module_path):
             module_info = module_info[path_part]
-            if path_part != module_path[-1]:
+            if depth < len(module_path) - 1:
                 module_info = module_info.get("children", {})
             else:
                 module_info["is_target_for_overview_generation"] = True
@@ -259,9 +259,9 @@ class DocumentationGenerator:
 
             def height(path: List[str]) -> int:
                 info: Any = module_tree
-                for part in path:
+                for depth, part in enumerate(path):
                     info = info[part]
-                    if part != path[-1]:
+                    if depth < len(path) - 1:
                         info = info.get("children", {})
                 children = info.get("children") or {}
                 return 1 + max((height(path + [child]) for child in children), default=-1) if children else 0
@@ -273,9 +273,9 @@ class DocumentationGenerator:
                     try:
                         # Get the module info from the tree
                         module_info = module_tree
-                        for path_part in module_path:
+                        for depth, path_part in enumerate(module_path):
                             module_info = module_info[path_part]
-                            if path_part != module_path[-1]:  # Not the last part
+                            if depth < len(module_path) - 1:  # Not the last part
                                 module_info = module_info.get("children", {})
 
                         # Skip if already processed
