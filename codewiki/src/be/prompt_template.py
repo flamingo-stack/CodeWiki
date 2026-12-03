@@ -1006,6 +1006,31 @@ def _component_line(held: list[str]) -> str:
     return ', '.join(shown) + (f" ... and {more} more" if more > 0 else "")
 
 
+def format_module_tree_context(module_tree: dict[str, any], module_name: str | None) -> str:
+    """The <MODULE_TREE> a page or clustering prompt is given: every module by name, so any of them can be linked or
+    placed, but component names only near `module_name` (itself, the modules beside it and its children), at most
+    MODULE_TREE_COMPONENTS_SHOWN each; every other module shows its component count. Listing every component of every
+    module made each prompt hold the whole repository: on openframe-oss-lib 1.7M characters per page and a 320K-token
+    sub-module clustering call that timed out."""
+    lines = []
+    near = _modules_near(module_tree, module_name) if module_name else set()
+
+    def walk(tree: dict[str, any], indent: int = 0):
+        for key, value in tree.items():
+            lines.append(f"{'  ' * indent}{key} (current module)" if key == module_name else f"{'  ' * indent}{key}")
+            held = value.get('components', [])
+            if id(value) in near:
+                lines.append(f"{'  ' * (indent + 1)} Core components: {_component_line(held)}")
+            elif held:
+                lines.append(f"{'  ' * (indent + 1)} Core components: {len(held)}")
+            if ("children" in value) and isinstance(value["children"], dict) and len(value["children"]) > 0:
+                lines.append(f"{'  ' * (indent + 1)} Children:")
+                walk(value["children"], indent + 2)
+
+    walk(module_tree, 0)
+    return "\n".join(lines)
+
+
 def format_user_prompt(module_name: str, core_component_ids: list[str], components: Dict[str, Any], module_tree: dict[str, any]) -> str:
     """
     Format the user prompt with module name and organized core component codes.
@@ -1028,31 +1053,7 @@ def format_user_prompt(module_name: str, core_component_ids: list[str], componen
     logger.info(f"   │  └─ Components: {', '.join(core_component_ids[:5])}" +
                 (f" ... and {len(core_component_ids) - 5} more" if len(core_component_ids) > 5 else ""))
 
-    # format module tree: every module by name, so the page can link to any of them, but component names only near
-    # the module being written (itself, the modules beside it and its children), at most 30 each. Every
-    # component of every module made the tree 1.7M characters (~430K tokens) on each call for openframe-oss-lib's 503
-    # modules, past the fallback model's 1M-token window and at that cost on every page.
-    lines = []
-    near = _modules_near(module_tree, module_name)
-
-    def _format_module_tree(module_tree: dict[str, any], indent: int = 0):
-        for key, value in module_tree.items():
-            if key == module_name:
-                lines.append(f"{'  ' * indent}{key} (current module)")
-            else:
-                lines.append(f"{'  ' * indent}{key}")
-
-            held = value.get('components', [])
-            if id(value) in near:
-                lines.append(f"{'  ' * (indent + 1)} Core components: {_component_line(held)}")
-            elif held:
-                lines.append(f"{'  ' * (indent + 1)} Core components: {len(held)}")
-            if ("children" in value) and isinstance(value["children"], dict) and len(value["children"]) > 0:
-                lines.append(f"{'  ' * (indent + 1)} Children:")
-                _format_module_tree(value["children"], indent + 2)
-
-    _format_module_tree(module_tree, 0)
-    formatted_module_tree = "\n".join(lines)
+    formatted_module_tree = format_module_tree_context(module_tree, module_name)
 
     logger.info(f"   ├─ Module tree context: {len(formatted_module_tree)} chars")
     logger.info(f"   │  └─ Preview: {formatted_module_tree[:100]}...")
@@ -1143,25 +1144,7 @@ def format_cluster_prompt(potential_core_components: str, module_tree: dict[str,
     logger.info(f"   ├─ Potential core components: {len(potential_core_components)} chars")
     logger.info(f"   │  └─ Preview: {potential_core_components[:100]}...")
 
-    # format module tree
-    lines = []
-
-    # print(f"Module tree:\n{json.dumps(module_tree, indent=2)}")
-
-    def _format_module_tree(module_tree: dict[str, any], indent: int = 0):
-        for key, value in module_tree.items():
-            if key == module_name:
-                lines.append(f"{'  ' * indent}{key} (current module)")
-            else:
-                lines.append(f"{'  ' * indent}{key}")
-
-            lines.append(f"{'  ' * (indent + 1)} Core components: {', '.join(value.get('components', []))}")
-            if ("children" in value) and isinstance(value["children"], dict) and len(value["children"]) > 0:
-                lines.append(f"{'  ' * (indent + 1)} Children:")
-                _format_module_tree(value["children"], indent + 2)
-
-    _format_module_tree(module_tree, 0)
-    formatted_module_tree = "\n".join(lines)
+    formatted_module_tree = format_module_tree_context(module_tree, module_name)
 
     if not is_repo_level:
         logger.info(f"   ├─ Module tree context: {len(formatted_module_tree)} chars")

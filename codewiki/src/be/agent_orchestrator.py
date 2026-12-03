@@ -98,6 +98,31 @@ from codewiki.src.utils import file_manager
 from codewiki.src.be.dependency_analyzer.models.core import Node
 
 
+
+_TREE_LOCKS: Dict[int, asyncio.Lock] = {}
+
+
+def _tree_lock() -> asyncio.Lock:
+    """One lock per event loop around reading and writing module_tree.json."""
+    loop = asyncio.get_running_loop()
+    return _TREE_LOCKS.setdefault(id(loop), asyncio.Lock())
+
+
+def graft_module(target: Dict[str, Any], source: Dict[str, Any], module_path: List[str]) -> None:
+    """Put the module at `module_path` in `source` into `target`, leaving every other module of `target` as it is. An
+    empty path (the whole repository documented as one page) copies the tree whole."""
+    if not module_path:
+        target.clear()
+        target.update(source)
+        return
+    src: Any = source
+    dst: Any = target
+    for part in module_path[:-1]:
+        src = src[part].setdefault("children", {})
+        dst = dst.setdefault(part, {}).setdefault("children", {})
+    dst[module_path[-1]] = src[module_path[-1]]
+
+
 class AgentOrchestrator:
     """Orchestrates the AI agents for documentation generation."""
 
@@ -243,8 +268,13 @@ class AgentOrchestrator:
                     )
                     await asyncio.sleep(delay)
 
-            # Save updated module tree
-            file_manager.save_json(deps.module_tree, module_tree_path)
+            # Save updated module tree. Pages are written several at a time, so the file is re-read under a lock and
+            # only this module's part of the tree is put back: saving deps.module_tree whole would erase the
+            # sub-modules another page added since this one started.
+            async with _tree_lock():
+                latest = file_manager.load_json(module_tree_path)
+                graft_module(latest, deps.module_tree, module_path)
+                file_manager.save_json(latest, module_tree_path)
             logger.info(f"✅ Successfully generated documentation for: {module_name}")
             logger.info(f"   └─ Output: {docs_path}")
 
@@ -261,7 +291,7 @@ class AgentOrchestrator:
                 else:
                     logger.error(f"   └─ Working directory doesn't exist: {working_dir}")
 
-            return deps.module_tree
+            return latest
 
         except Exception as e:
             logger.error(f"❌ Error processing module {module_name}: {str(e)}")
