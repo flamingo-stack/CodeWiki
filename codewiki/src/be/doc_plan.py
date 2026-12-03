@@ -27,6 +27,8 @@ from codewiki.src.be.utils import count_tokens, is_complex_module
 logger = logging.getLogger(__name__)
 
 PLAN_FILENAME = "documentation_plan.json"
+# The plan's analysis, for the generation that follows it in the same run. Deleted once read, so it is never committed.
+ANALYSIS_CACHE_FILENAME = ".codewiki_analysis.pkl"
 
 
 def _int_env(name: str, default: int) -> int:
@@ -165,3 +167,49 @@ def write_plan(plan: Dict[str, Any], working_dir: str) -> str:
         print("   └─ ✅ No problem stops this run")
     print(f"   Plan written to {path}")
     return path
+
+
+def _repo_state(repo_path: str) -> str:
+    """What the analysis was of: the checkout's HEAD and whether its tree is clean. A reused analysis must be of the
+    same files."""
+    import subprocess
+    try:
+        head = subprocess.run(["git", "-C", str(repo_path), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=30).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(repo_path), "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, timeout=60).stdout
+        import hashlib
+        return f"{head}:{hashlib.sha256(dirty.encode()).hexdigest()}"
+    except Exception:
+        return ""
+
+
+def save_analysis(path: str, repo_path: str, components: Dict[str, Any], leaf_nodes: List[str]) -> None:
+    import pickle
+    state = _repo_state(repo_path)
+    if not state:
+        return
+    try:
+        with open(path, "wb") as handle:
+            pickle.dump({"state": state, "components": components, "leaf_nodes": leaf_nodes}, handle)
+    except Exception as error:
+        logger.warning(f"Could not save the plan's analysis ({error}); generation will analyse again")
+
+
+def load_saved_analysis(path: str, repo_path: str):
+    """The plan's analysis when it is of the same checkout, else None. The file is deleted either way."""
+    import pickle
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "rb") as handle:
+            saved = pickle.load(handle)
+    except Exception:
+        saved = None
+    finally:
+        os.remove(path)
+    if not saved or saved.get("state") != _repo_state(repo_path):
+        return None
+    # The pages read each component's file: an analysis whose files are gone (an upstream download folder cleaned
+    # away) is analysed again rather than reused.
+    if any(not os.path.exists(getattr(c, "file_path", "") or "") for c in saved["components"].values()):
+        return None
+    return saved["components"], saved["leaf_nodes"]
